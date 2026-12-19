@@ -256,3 +256,21 @@ textarea.input { resize: vertical; font-family: inherit; }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper b { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
 .stepper button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #fff; color: var(--primary); font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+
+/* Sélecteur collant + mode guidé */
+.pickhead { position: sticky; top: -14px; z-index: 4; background: #fff; margin: -14px -16px 8px; padding: 14px 16px 2px; border-bottom: 1px solid #e4e9ee; }
+.pickhead .btn.small { padding: 10px 14px; white-space: nowrap; font-size: 0.8rem; }
+.pcard2 { text-align: center; }
+.pcard2 .fig svg { max-height: 190px; }
+.pcard2 .mini { background: var(--card); margin: 8px 4px 0; display: inline-block; }
+.pdots { display: flex; justify-content: center; gap: 6px; margin: 8px 0 2px; }
+.pdots i { width: 12px; height: 12px; border-radius: 50%; background: #d5dce3; }
+.pdots i.d { background: var(--accent); }
+.pdots i.c { outline: 3px solid var(--orange); outline-offset: 1px; }
+.pfield { margin-top: 12px; text-align: center; }
+.pfield label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.pfield .stepper { justify-content: center; gap: 10px; }
+.pfield .stepper button { width: 54px; height: 54px; font-size: 1.8rem; background: var(--card); }
+.pfield .stepper input { width: 110px; height: 54px; border: 2px solid #e4e9ee; border-radius: 14px; text-align: center; font-size: 1.8rem; font-weight: 800; background: var(--card); color: var(--text); }
+.pnext { text-align: center; margin-top: 12px; padding: 10px; background: var(--card); border-radius: 12px; font-size: 0.85rem; }
+.btn.big { padding: 18px; font-size: 1.05rem; }

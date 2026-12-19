@@ -56,3 +56,7 @@ Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
 - **Vidéo** : fiche d'exercice › « Voir une vidéo » (recherche YouTube par défaut) ou colle ton propre lien.
 - **149 exercices** dont de nombreuses machines (pec deck, presse, hack squat, poulies, Smith machine…).
 - **Minuteurs** : repos automatique entre les séries (réglable) et minuteur travail / repos / tours (Tabata, HIIT, Circuit…).
+
+## v4
+- Mode guidé : exercice par exercice, série par série, avec reps/charge réalisées, repos automatique et aperçu de la suite.
+- Sélecteur d'exercices : recherche multi-mots, bouton AJOUTER toujours visible en haut.

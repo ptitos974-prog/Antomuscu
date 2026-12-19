@@ -205,7 +205,7 @@ function render(keep) {
     const st = keep ? view.scrollTop : 0;
     $('back').hidden = stack.length === 1;
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    if (screen !== 'workout' && rest) stopRest(false);
+    if (screen !== 'workout' && screen !== 'play' && rest) stopRest(false);
     if (screen !== 'timer' && tm.running) { tm.running = false; unlock(); }
     let html = '', title = 'MuscuPro';
     switch (screen) {
@@ -215,6 +215,7 @@ function render(keep) {
         case 'exercises': html = viewExercises(); title = 'Exercices'; break;
         case 'group': html = viewGroup(params.group); title = params.group; break;
         case 'exercise': { const e = getExercise(params.id); if (!e) { stack.pop(); return render(); } html = viewExercise(e); title = e.group; break; }
+        case 'play': html = viewPlay(); title = 'Séance guidée'; break;
         case 'builder': html = viewBuilder(); title = builder.id ? 'Modifier la séance' : 'Nouvelle séance'; break;
         case 'picker': html = viewPicker(); title = 'Choisir des exercices'; break;
         case 'exform': html = viewExForm(); title = exf.id ? 'Modifier l’exercice' : 'Nouvel exercice'; break;
@@ -389,8 +390,7 @@ function deleteSession(id) {
 
 // Sélection d'exercices
 function pickList() {
-    const nq = normalize(pick.q.trim());
-    return allExercises().filter(e => (pick.group === 'Tous' || (pick.group === 'Mes exercices' ? e.custom : e.group === pick.group)) && (!nq || normalize(e.name).includes(nq)));
+    return allExercises().filter(e => (pick.group === 'Tous' || (pick.group === 'Mes exercices' ? e.custom : e.group === pick.group)) && matchQ(e, pick.q));
 }
 function pickRows() {
     const list = pickList(), shown = list.slice(0, 80);
@@ -401,13 +401,15 @@ function pickRows() {
 }
 function viewPicker() {
     const groups = ['Tous', ...GROUP_NAMES, ...(data.customEx.length ? ['Mes exercices'] : [])];
-    return `<input class="input" id="pq" type="search" placeholder="🔍 Chercher un exercice" autocomplete="off" value="${esc(pick.q)}">
-        <div class="chips">${groups.map(g => `<button class="chip ${pick.group === g ? 'active' : ''}" data-act="pickGroup" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+    return `<div class="pickhead"><div class="row"><input class="input" id="pq" type="text" inputmode="search" enterkeyhint="search" placeholder="🔍 Chercher un exercice" autocomplete="off" autocorrect="off" value="${esc(pick.q)}">
+        <button class="btn small pdone" data-act="pickDone">AJOUTER (${pick.sel.length})</button></div>
+        <div class="chips">${groups.map(g => `<button class="chip ${pick.group === g ? 'active' : ''}" data-act="pickGroup" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div></div>
         <div id="pbody">${pickRows()}</div>
         <div style="height:70px"></div>
-        <div class="footer-fixed"><button class="btn" data-act="pickDone" id="pdone">AJOUTER (${pick.sel.length})</button></div>`;
+        <div class="footer-fixed"><button class="btn pdone" data-act="pickDone">AJOUTER (${pick.sel.length})</button></div>`;
 }
 function pickDone() {
+    if (!builder) { stack.pop(); render(); return; }
     if (!pick.sel.length) { toast('Touche des exercices pour les sélectionner'); return; }
     pick.sel.forEach(id => {
         const e = getExercise(id); if (!e) return;
@@ -452,8 +454,9 @@ function startWorkout(ds) {
     });
     workout = { ctx: { pid: c.pid, lvl: c.lvl, idx: c.idx, custom: !!c.custom, mine: c.mine || null, plannedId: ds.pl || null }, day: c.day, entries };
     stopRest(false);
+    workout.cur = 0;
     saveDraft();
-    go('workout');
+    go('play');
 }
 function saveDraft() {
     try { workout ? localStorage.setItem(DRAFT_KEY, JSON.stringify(workout)) : localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
@@ -463,6 +466,7 @@ function viewWorkout() {
     const chips = REST_CHOICES.map(v => `<button class="chip sm ${data.settings.rest === v ? 'active' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Off'}</button>`).join('');
     return `<div class="bar"><div id="wbar"></div></div>
         <div class="muted" id="wlabel" style="margin:-6px 0 8px"></div>
+        <button class="btn" style="margin-bottom:10px" data-act="toPlay">▶ MODE GUIDÉ (exercice par exercice)</button>
         <div class="chips"><span class="muted rl">⏱ Repos auto</span>${chips}<button class="chip sm" data-act="toTimer">Minuteur ›</button></div>
         ${workout.day.items.map(it => {
             const e = getExercise(it.id);
@@ -482,6 +486,59 @@ function viewWorkout() {
         <div style="height:120px"></div>
         <div class="footer-fixed"><button class="btn" data-act="finish">TERMINER LA SÉANCE</button></div>`;
 }
+// ---------- Mode guidé : un exercice / une série à la fois ----------
+function nextUndone(from) {
+    const n = workout.entries.length;
+    for (let k = 1; k <= n; k++) { const j = (from + k) % n; if (!workout.entries[j].done) return j; }
+    return -1;
+}
+function viewPlay() {
+    if (!workout) return '<div class="empty">Aucune séance en cours.</div>';
+    const E = workout.entries;
+    if (E.every(x => x.done)) {
+        return `<div class="congrats" style="margin-top:20px"><div class="trophy">🏆</div><div><div class="name">Toutes les séries sont faites !</div><div>Enregistre ta séance pour la retrouver dans l’historique.</div></div></div>
+            <button class="btn outline" data-act="toList">VOIR LA LISTE / MODIFIER</button>
+            <div style="height:70px"></div><div class="footer-fixed"><button class="btn" data-act="finish">TERMINER LA SÉANCE</button></div>`;
+    }
+    let i = workout.cur;
+    if (!(i >= 0 && i < E.length)) i = workout.cur = Math.max(0, E.findIndex(x => !x.done));
+    const en = E[i], e = getExercise(en.exId);
+    const items = workout.day.items, exN = items.findIndex(it => it.id === en.exId) + 1;
+    const same = E.filter(x => x.exId === en.exId), setN = same.indexOf(en) + 1;
+    const nx = nextUndone(i), ne = nx >= 0 && nx !== i ? E[nx] : null;
+    const doneCount = E.filter(x => x.done).length;
+    const dots = same.map(x => `<i class="${x.done ? 'd' : ''} ${x === en ? 'c' : ''}"></i>`).join('');
+    const fields = en.cardio
+        ? `<div class="pfield"><label>Minutes</label><div class="stepper"><button data-act="pstep" data-f="minutes" data-d="-1">−</button><input type="text" inputmode="numeric" data-idx="${i}" data-field="minutes" value="${esc(en.minutes)}"><button data-act="pstep" data-f="minutes" data-d="1">+</button></div></div>`
+        : `<div class="pfield"><label>Charge (kg)</label><div class="stepper"><button data-act="pstep" data-f="weight" data-d="-2.5">−</button><input type="text" inputmode="decimal" data-idx="${i}" data-field="weight" value="${esc(en.weight)}"><button data-act="pstep" data-f="weight" data-d="2.5">+</button></div></div>
+           <div class="pfield"><label>${e.unit === 's' ? 'Secondes effectuées' : 'Répétitions effectuées'}</label><div class="stepper"><button data-act="pstep" data-f="reps" data-d="-1">−</button><input type="text" inputmode="numeric" data-idx="${i}" data-field="reps" value="${esc(en.reps)}"><button data-act="pstep" data-f="reps" data-d="1">+</button></div></div>`;
+    return `<div class="bar"><div style="width:${Math.round((doneCount / E.length) * 100)}%"></div></div>
+        <div class="muted center" style="margin:-6px 0 8px">Exercice ${exN} / ${items.length} · ${doneCount} / ${E.length} séries faites</div>
+        <div class="pcard2"><div class="fig" style="margin:0">${bodyFigure(exerciseFills(e), { view: exerciseView(e), crop: exerciseCrop(e) })}</div>
+            <h2 class="page" style="margin:8px 0 2px">${esc(e.name)}</h2>
+            <div class="muted">${en.cardio ? 'Cardio' : `Série ${setN} / ${same.length}`}${en.done ? ' · ✓ déjà faite' : ''}</div>
+            <div class="pdots">${dots}</div>
+            <a class="mini" href="${esc(videoUrl(e))}" target="_blank" rel="noopener noreferrer">▶️ Voir la vidéo</a>
+            <button class="mini" data-act="exercise" data-id="${e.id}">ℹ️ Instructions</button></div>
+        ${fields}
+        <div class="row" style="margin-top:10px"><button class="btn outline" data-act="pnav" data-d="-1">‹ Précédent</button><button class="btn outline" data-act="pnav" data-d="1">Passer ›</button></div>
+        ${ne ? `<div class="pnext">Ensuite : <b>${esc(getExercise(ne.exId).name)}</b>${ne.cardio ? '' : ` · série ${E.filter(x => x.exId === ne.exId).indexOf(ne) + 1}`}</div>` : ''}
+        <div class="chips" style="margin-top:8px"><span class="muted rl">⏱ Repos</span>${REST_CHOICES.map(v => `<button class="chip sm ${data.settings.rest === v ? 'active' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Off'}</button>`).join('')}</div>
+        <button class="link" style="margin-top:6px" data-act="toList">☰ Voir la liste complète</button>
+        <div style="height:130px"></div>
+        <div class="footer-fixed"><button class="btn big" data-act="pdone">✓ ${en.cardio ? 'EXERCICE' : 'SÉRIE'} TERMINÉ${en.cardio ? '' : 'E'}</button></div>`;
+}
+function playDone() {
+    const i = workout.cur, en = workout.entries[i];
+    en.done = true;
+    const nx = nextUndone(i);
+    workout.cur = nx >= 0 ? nx : i;
+    saveDraft();
+    buzz(80);
+    if (nx >= 0 && !en.cardio && data.settings.rest > 0) startRest(data.settings.rest); else stopRest(false);
+    render();
+}
+
 function updateWorkoutProgress() {
     if (!workout) return;
     const done = workout.entries.filter(e => e.done).length;
@@ -514,11 +571,16 @@ function finishWorkout() {
 // ---------- Exercices ----------
 function filtersActive() { return custom.place.length || custom.muscles.length || custom.equipment.length; }
 function matchExercise(e, q) {
-    const nq = normalize(q.trim());
     return (!custom.place.length || custom.place.includes(e.place)) &&
         (!custom.equipment.length || custom.equipment.includes(e.equipment)) &&
         (!custom.muscles.length || custom.muscles.some(m => MUSCLE_FILTERS[m].some(z => e.main.includes(z)))) &&
-        (!nq || normalize(e.name).includes(nq));
+        matchQ(e, q);
+}
+function matchQ(e, q) {
+    const words = normalize(q).split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const hay = normalize(e.name + ' ' + e.group + ' ' + e.equipment);
+    return words.every(w => hay.includes(w));
 }
 function normalize(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
@@ -1029,13 +1091,21 @@ document.addEventListener('click', e => {
         case 'ui': ui[d.key] = d.val; render(); break;
         case 'day': go('day', { ...srcFrom(d), plannedId: d.pl || null }); break;
         case 'start': startWorkout(d); break;
-        case 'resume': go('workout'); break;
+        case 'resume': go('play'); break;
+        case 'toList': stack.pop(); go('workout'); break;
+        case 'toPlay': stack.pop(); go('play'); break;
         case 'exercise': ui.exTab = 'Infos'; go('exercise', { id: d.id }); break;
         case 'group': go('group', { group: d.group }); break;
         case 'fav': {
             const i = data.favorites.indexOf(d.id);
             if (i >= 0) data.favorites.splice(i, 1); else data.favorites.push(d.id);
             saveData(); render(true); break;
+        }
+        case 'pdone': playDone(); break;
+        case 'pnav': { const n = workout.entries.length; workout.cur = (workout.cur + Number(d.d) + n) % n; saveDraft(); render(); break; }
+        case 'pstep': {
+            const en = workout.entries[workout.cur], f = d.f;
+            en[f] = String(Math.max(0, Math.round((toNum(en[f]) + Number(d.d)) * 10) / 10)); saveDraft(); render(true); break;
         }
         case 'check': {
             const en = workout.entries[Number(d.idx)]; en.done = !en.done; el.classList.toggle('on', en.done); saveDraft(); updateWorkoutProgress();
@@ -1080,7 +1150,8 @@ document.addEventListener('click', e => {
             const i = pick.sel.indexOf(d.id);
             if (i >= 0) pick.sel.splice(i, 1); else pick.sel.push(d.id);
             el.classList.toggle('sel', i < 0);
-            const b = $('pdone'); if (b) b.textContent = `AJOUTER (${pick.sel.length})`;
+            document.querySelectorAll('.pdone').forEach(b => { b.textContent = `AJOUTER (${pick.sel.length})`; });
+            if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
             break;
         }
         case 'pickDone': pickDone(); break;
@@ -1128,6 +1199,8 @@ document.addEventListener('click', e => {
         }
     }
 });
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && ['pq', 'search'].includes(e.target.id)) e.target.blur(); });
 
 document.addEventListener('input', e => {
     const t = e.target, ds = t.dataset || {};
