@@ -1,14 +1,26 @@
 # MuscuPro
 
-Application web (PWA) de musculation : exercices, entraînements, suivi. Fonctionne hors-ligne, données stockées sur l'appareil.
+Application web (PWA) de musculation : programmes par niveau, plan de chaque entraînement, fiches exercices illustrées,
+suivi (calendrier, poids, mensurations) et analyse des muscles travaillés. Fonctionne hors-ligne, données stockées sur l'appareil.
+
+## Écrans
+
+- **Entraînements** : tableau de bord (programme en cours, prochains jours, calendrier, courbe de poids), historique, choix du programme (3 programmes × 2 niveaux).
+- **Plan du jour** : liste des exercices avec vignette du muscle ciblé, séries × reps × kg, % réalisé, bouton « Commencer l'entraînement ».
+- **Séance** : saisie kg / reps, cases à cocher, progression, reprise si l'app est fermée.
+- **Exercices** : catégories, recherche, feuille « Personnalise tes entraînements » (lieu, muscles, équipement), création d'une séance depuis les filtres, favoris.
+- **Fiche exercice** : Infos (schéma face/dos + instructions), Muscles, Historique, Progrès (courbes kg et reps, record).
+- **Analyse** : Statistiques (volume, records), Muscles (silhouette avec % par muscle + anneau par groupe, période dernière/semaine/mois/tout), Mensurations (poids, tour de taille, etc.).
+- **Plus** : export / import / effacement des données.
 
 ## Structure
 
 ```
 index.html            page
 css/style.css         styles
-js/data.js            exercices et plans (à enrichir ici)
-js/app.js             navigation, séance, suivi, export/import
+js/data.js            exercices, programmes, niveaux (à enrichir ici)
+js/body.js            silhouettes anatomiques SVG (dessin original)
+js/app.js             navigation, séance, suivi, analyse, sauvegarde
 sw.js                 service worker (hors-ligne)
 manifest.webmanifest  installation sur l'écran d'accueil
 icon-*.png            icônes
@@ -22,12 +34,16 @@ icon-*.png            icônes
 4. iPhone : Safari → Partager → *Sur l'écran d'accueil* (plein écran, sans barre Safari).
 
 Si tu avais un ancien raccourci, supprime-le puis recrée-le.
-Si le dépôt contient un dossier `.github/workflows` de la version précédente, supprime-le.
 
 ## Mettre à jour
 
-À chaque publication, change `CACHE_VERSION` dans `sw.js` (ex. `muscupro-v2`).
+À chaque publication, change `CACHE_VERSION` dans `sw.js` (ex. `muscupro-v3`). L'app se recharge d'elle-même une fois.
 
 ## Personnaliser
 
-Ajoute des exercices et des plans dans `js/data.js`.
+- Exercices : `EXERCISES` dans `js/data.js` (muscles principaux `main`, secondaires `sec`, étapes).
+- Programmes : `PROGRAMS` (jours, séries, charges). Le niveau Avancé ajoute une série, +15 % de charge et +5 min de cardio.
+
+## Avertissement
+
+Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
