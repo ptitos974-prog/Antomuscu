@@ -115,7 +115,7 @@ let modal = null;
 let rest = null;        // minuteur de repos
 const tm = { phase: 'idle', round: 1, left: 0, last: 0, running: false, lastSec: -1 };
 
-function setTab(t, keepSub) { if (t === 'train' && !keepSub) ui.trainTab = 'dash'; tab = t; stack = [{ screen: ROOTS[t] }]; render(); }
+function setTab(t, keepSub) { if (t === 'train' && !keepSub) ui.trainTab = 'dash'; if (t === 'exercises') ui.q = ''; tab = t; stack = [{ screen: ROOTS[t] }]; render(); }
 function go(screen, params = {}) { stack.push({ screen, params }); render(); }
 function back() { if (stack.length > 1) stack.pop(); render(); }
 const current = () => stack[stack.length - 1];
@@ -223,6 +223,10 @@ function render(keep) {
         case 'analysis': html = viewAnalysis(); title = 'Analyse'; break;
         case 'more': html = viewMore(); title = 'Plus'; break;
     }
+    let foot = '';
+    const fm = html.match(/<div class="footer-fixed">([\s\S]*?)<\/div>/);
+    if (fm) { foot = fm[1]; html = html.replace(fm[0], '').replace(/\s*<div style="height:\d+px"><\/div>\s*$/, ''); }
+    $('foot').innerHTML = foot;
     view.innerHTML = html;
     $('title').textContent = title;
     view.scrollTop = st;
@@ -363,7 +367,7 @@ function viewBuilder() {
         return `<div class="block"><div class="bhead">${exerciseThumb(e)}<div class="name grow">${esc(e.name)}</div>
             <button class="mini" data-act="bmove" data-i="${i}" data-d="-1" aria-label="Monter">▲</button><button class="mini" data-act="bmove" data-i="${i}" data-d="1" aria-label="Descendre">▼</button><button class="mini del" data-act="bdel" data-i="${i}" aria-label="Retirer">✕</button></div>${fields}</div>`;
     }).join('');
-    return `<input class="input" id="bname" data-bf="name" maxlength="50" placeholder="Nom de la séance (ex. Pectoraux + triceps)" value="${esc(builder.name)}">
+    return `<input class="input" id="bname" data-bf="name" autocomplete="off" name="seance-nom" maxlength="50" placeholder="Nom de la séance (ex. Pectoraux + triceps)" value="${esc(builder.name)}">
         <div class="section">Exercices (${builder.items.length})</div>
         ${items || '<div class="empty">Aucun exercice. Ajoute-en avec le bouton ci-dessous.</div>'}
         <button class="btn outline" data-act="addEx">＋ AJOUTER DES EXERCICES</button>
@@ -389,23 +393,27 @@ function deleteSession(id) {
 }
 
 // Sélection d'exercices
+const newPick = (o = {}) => ({ q: '', group: 'Tous', equip: 'Tous', place: 'Tous', sel: [], ...o });
 function pickList() {
-    return allExercises().filter(e => (pick.group === 'Tous' || (pick.group === 'Mes exercices' ? e.custom : e.group === pick.group)) && matchQ(e, pick.q));
+    return allExercises().filter(e => (pick.group === 'Tous' || (pick.group === 'Mes exercices' ? e.custom : e.group === pick.group)) &&
+        (pick.equip === 'Tous' || e.equipment === pick.equip) && (pick.place === 'Tous' || e.place === pick.place) && matchQ(e, pick.q));
 }
+const pickCount = n => `${n} exercice${n > 1 ? 's' : ''}${pick.sel.length ? ` · ${pick.sel.length} sélectionné${pick.sel.length > 1 ? 's' : ''}` : ''}`;
 function pickRows() {
     const list = pickList(), shown = list.slice(0, 80);
-    return shown.map(e => `<div class="pickrow ${pick.sel.includes(e.id) ? 'sel' : ''}" data-act="pickToggle" data-id="${e.id}">${exerciseThumb(e)}
+    return `<div class="muted" id="pcount" style="margin:2px 0 8px">${pickCount(list.length)}</div>` +
+        shown.map(e => `<div class="pickrow ${pick.sel.includes(e.id) ? 'sel' : ''}" data-act="pickToggle" data-id="${e.id}">${exerciseThumb(e)}
         <div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${esc(e.group)} · ${esc(e.equipment)}</div></div><span class="chk">✓</span></div>`).join('') +
         (list.length > shown.length ? `<p class="muted center">${list.length - shown.length} autres exercices : précise ta recherche.</p>` : '') +
-        (!list.length ? '<div class="empty">Aucun exercice trouvé.</div>' : '');
+        (!list.length ? '<div class="empty">Aucun exercice trouvé.<br><button class="btn outline small" style="margin-top:10px" data-act="pickReset">Effacer la recherche et les filtres</button></div>' : '');
 }
 function viewPicker() {
     const groups = ['Tous', ...GROUP_NAMES, ...(data.customEx.length ? ['Mes exercices'] : [])];
-    return `<div class="pickhead"><div class="row"><input class="input" id="pq" type="text" inputmode="search" enterkeyhint="search" placeholder="🔍 Chercher un exercice" autocomplete="off" autocorrect="off" value="${esc(pick.q)}">
-        <button class="btn small pdone" data-act="pickDone">AJOUTER (${pick.sel.length})</button></div>
-        <div class="chips">${groups.map(g => `<button class="chip ${pick.group === g ? 'active' : ''}" data-act="pickGroup" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div></div>
-        <div id="pbody">${pickRows()}</div>
-        <div style="height:70px"></div>
+    const chips = (label, key, opts) => `<div class="sl" style="margin:8px 0 2px">${label}</div><div class="chips">${opts.map(g => `<button class="chip sm ${pick[key] === g ? 'active' : ''}" data-act="pickSet" data-key="${key}" data-val="${esc(g)}">${esc(g)}</button>`).join('')}</div>`;
+    return `<div class="pickhead"><div class="row"><input class="input" id="pq" type="text" inputmode="search" enterkeyhint="search" placeholder="🔍 Chercher un exercice" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(pick.q)}">
+        <button class="btn small pdone" data-act="pickDone">AJOUTER (${pick.sel.length})</button></div></div>
+        ${chips('Muscles', 'group', groups)}${chips('Équipement', 'equip', ['Tous', ...EQUIPMENTS])}${chips('Lieu', 'place', ['Tous', ...PLACES])}
+        <div id="pbody" style="margin-top:8px">${pickRows()}</div>
         <div class="footer-fixed"><button class="btn pdone" data-act="pickDone">AJOUTER (${pick.sel.length})</button></div>`;
 }
 function pickDone() {
@@ -602,9 +610,10 @@ function viewExercises() {
 function exerciseBody() {
     if (ui.q.trim() || filtersActive()) {
         const list = allExercises().filter(e => matchExercise(e, ui.q));
-        const cta = list.length >= 2
-            ? `<button class="btn" style="margin-bottom:10px" data-act="makeSession">CRÉER UNE SÉANCE AVEC CES EXERCICES (${Math.min(list.length, 8)})</button>` : '';
-        return cta + exerciseRows(list);
+        const act = [...custom.muscles, ...custom.place, ...custom.equipment];
+        const banner = act.length ? `<div class="fbanner"><span>Filtres actifs : <b>${act.map(esc).join(' · ')}</b></span><button data-act="filtersClear">Effacer</button></div>` : '';
+        const cta = `<button class="btn" style="margin-bottom:10px" data-act="makeSession">＋ CHOISIR DES EXERCICES POUR UNE SÉANCE</button>`;
+        return banner + cta + `<div class="muted" style="margin-bottom:8px">${list.length} exercice${list.length > 1 ? 's' : ''}</div>` + exerciseRows(list);
     }
     const fav = data.favorites.length ? `<div class="gcard plain" data-act="group" data-group="Favoris"><span>⭐ Favoris</span><b>${data.favorites.length}</b></div>` : '';
     const mine = data.customEx.length ? `<div class="gcard plain" data-act="group" data-group="Mes exercices"><span>🛠️ Mes exercices</span><b>${data.customEx.length}</b></div>` : '';
@@ -745,7 +754,7 @@ function openSheet() {
 function renderSheet() {
     const s = $('sheet'); if (!s) return;
     const group = (label, key, opts, cls) => `<div class="sl">${label}</div><div class="sc">${opts.map(o => `<button class="sch ${cls} ${custom[key].includes(o) ? 'on' : ''}" data-act="sheetChip" data-key="${key}" data-val="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-    s.innerHTML = `<div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-box"><div class="grip"></div><h3>Personnalise tes entraînements</h3>
+    s.innerHTML = `<div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-box"><div class="grip"></div><div class="sheethead"><h3>Personnalise tes entraînements</h3><button class="btn small" data-act="closeSheet">FINI</button></div>
         ${group('Lieu d’entraînement', 'place', PLACES, 'blue')}
         ${group('Muscles sollicités', 'muscles', Object.keys(MUSCLE_FILTERS), 'green')}
         ${group('Équipement utilisé', 'equipment', EQUIPMENTS, 'orange')}
@@ -754,10 +763,10 @@ function renderSheet() {
 function closeSheet() { const s = $('sheet'); if (s) s.remove(); render(); }
 
 function makeSession() {
-    const list = allExercises().filter(e => matchExercise(e, ui.q)).slice(0, 8);
-    if (!list.length) return;
-    customDay = { name: 'Séance personnalisée', short: 'perso', items: list.map(e => e.type === 'cardio' ? { id: e.id, min: 15 } : { id: e.id, sets: 3, reps: e.unit === 's' ? 30 : 12, kg: 0 }) };
-    go('day', { custom: true });
+    builder = { id: null, name: '', items: [] };
+    const g = custom.muscles.length === 1 && GROUP_NAMES.includes(custom.muscles[0]) ? custom.muscles[0] : 'Tous';
+    pick = newPick({ q: ui.q, group: g, equip: custom.equipment.length === 1 ? custom.equipment[0] : 'Tous', place: custom.place.length === 1 ? custom.place[0] : 'Tous' });
+    go('builder'); go('picker');
 }
 
 // ---------- Analyse ----------
@@ -941,8 +950,8 @@ function unlock() { try { if (wl) wl.release(); } catch (e) { /* ignore */ } wl 
 function startRest(sec) {
     initAudio();
     rest = { end: Date.now() + sec * 1000, total: sec, shown: -1 };
-    let bar = $('restbar');
-    if (!bar) { bar = document.createElement('div'); bar.id = 'restbar'; document.body.appendChild(bar); }
+    const bar = $('restbar');
+    bar.hidden = false;
     bar.innerHTML = `<div class="rbfill" id="rbfill"></div><div class="rbrow"><span>⏱ Repos</span><b id="rbtime">${clock(sec)}</b>
         <button data-act="restAdd" data-d="-15">−15</button><button data-act="restAdd" data-d="15">+15</button><button data-act="restStop">Passer</button></div>`;
     restTick();
@@ -950,7 +959,7 @@ function startRest(sec) {
 function stopRest(done) {
     const had = !!rest;
     rest = null;
-    const bar = $('restbar'); if (bar) bar.remove();
+    const bar = $('restbar'); if (bar) { bar.hidden = true; bar.innerHTML = ''; }
     if (done && had) { beep(1000, 0.5); beep(1000, 0.5, 0.6); buzz([300, 100, 300]); toast('💪 Repos terminé, on y retourne !'); }
 }
 function restTick() {
@@ -1133,6 +1142,7 @@ document.addEventListener('click', e => {
         }
         case 'sheetClear': custom = { place: [], muscles: [], equipment: [] }; renderSheet(); break;
         case 'makeSession': makeSession(); break;
+        case 'filtersClear': custom = { place: [], muscles: [], equipment: [] }; render(true); break;
         case 'addWeight': addWeight(); break;
         case 'addMeasure': addMeasure(); break;
         case 'export': exportData(); break;
@@ -1144,13 +1154,15 @@ document.addEventListener('click', e => {
         case 'editSession': { const s = data.sessions.find(x => x.id === d.mine); if (s) { stack.pop(); openBuilder(s); } break; }
         case 'delSession': deleteSession(d.mine); break;
         case 'saveCustom': if (customDay) { stack.pop(); builder = { id: null, name: '', items: customDay.items.map(i => ({ ...i })) }; go('builder'); } break;
-        case 'addEx': pick = { q: '', group: 'Tous', sel: [] }; go('picker'); break;
-        case 'pickGroup': pick.group = d.g; render(true); break;
+        case 'addEx': pick = newPick(); go('picker'); break;
+        case 'pickSet': pick[d.key] = d.val; render(true); break;
+        case 'pickReset': pick = newPick({ sel: pick.sel }); render(true); break;
         case 'pickToggle': {
             const i = pick.sel.indexOf(d.id);
             if (i >= 0) pick.sel.splice(i, 1); else pick.sel.push(d.id);
             el.classList.toggle('sel', i < 0);
             document.querySelectorAll('.pdone').forEach(b => { b.textContent = `AJOUTER (${pick.sel.length})`; });
+            const pc = $('pcount'); if (pc) pc.textContent = pickCount(pickList().length);
             if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
             break;
         }
@@ -1202,10 +1214,16 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && ['pq', 'search'].includes(e.target.id)) e.target.blur(); });
 
+function syncSearch(t) {
+    if (t.id === 'search') { if (t.value !== ui.q) { ui.q = t.value; $('exbody').innerHTML = exerciseBody(); } return true; }
+    if (t.id === 'pq') { if (t.value !== pick.q) { pick.q = t.value; $('pbody').innerHTML = pickRows(); } return true; }
+    return false;
+}
+['keyup', 'change', 'search', 'compositionend'].forEach(n => document.addEventListener(n, e => syncSearch(e.target)));
+
 document.addEventListener('input', e => {
     const t = e.target, ds = t.dataset || {};
-    if (t.id === 'search') { ui.q = t.value; $('exbody').innerHTML = exerciseBody(); return; }
-    if (t.id === 'pq') { pick.q = t.value; $('pbody').innerHTML = pickRows(); return; }
+    if (syncSearch(t)) return;
     if (ds.field && workout) { workout.entries[Number(ds.idx)][ds.field] = t.value.replace(',', '.'); saveDraft(); return; }
     if (ds.bf && builder) { builder[ds.bf] = t.value; return; }
     if (ds.bi !== undefined && builder) { builder.items[Number(ds.bi)][ds.bk] = t.value.replace(',', '.'); return; }

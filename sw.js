@@ -1,6 +1,6 @@
 // Service worker : usage hors-ligne.
 // Change CACHE_VERSION à chaque publication pour que les appareils récupèrent la nouvelle version.
-const CACHE_VERSION = 'muscupro-v4';
+const CACHE_VERSION = 'muscupro-v5';
 const ASSETS = [
   './', 'index.html', 'css/style.css', 'js/data.js', 'js/body.js', 'js/app.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'

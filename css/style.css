@@ -36,7 +36,7 @@ body {
 #back { background: none; border: 0; color: #fff; font-size: 2rem; line-height: 1; width: 40px; height: 40px; cursor: pointer; }
 #back[hidden] { display: block; visibility: hidden; }
 
-#view { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 90px; }
+#view { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 24px; }
 
 #tabs {
     display: grid; grid-template-columns: repeat(4, 1fr);
@@ -232,7 +232,8 @@ textarea.input { resize: vertical; font-family: inherit; }
 .sch.blue.on, .sch.green.on, .sch.orange.on { font-weight: 700; }
 
 /* Minuteur de repos */
-#restbar { position: fixed; left: 12px; right: 12px; max-width: 536px; margin: 0 auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); z-index: 20; background: var(--primary); color: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+#restbar { position: relative; flex: none; margin: 0 12px 8px; background: var(--primary); color: #fff; border-radius: 16px; overflow: hidden; }
+#restbar[hidden] { display: none; }
 #restbar .rbfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(79,179,176,.55); }
 #restbar .rbrow { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
 #restbar .rbrow span { font-size: 0.8rem; opacity: .85; }
@@ -274,3 +275,11 @@ textarea.input { resize: vertical; font-family: inherit; }
 .pfield .stepper input { width: 110px; height: 54px; border: 2px solid #e4e9ee; border-radius: 14px; text-align: center; font-size: 1.8rem; font-weight: 800; background: var(--card); color: var(--text); }
 .pnext { text-align: center; margin-top: 12px; padding: 10px; background: var(--card); border-radius: 12px; font-size: 0.85rem; }
 .btn.big { padding: 18px; font-size: 1.05rem; }
+
+#foot { flex: none; padding: 8px 16px; background: #fff; border-top: 1px solid #e4e9ee; }
+#foot:empty { display: none; }
+.sheethead { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sheethead h3 { margin: 0; }
+.sheethead .btn.small { padding: 10px 18px; }
+.fbanner { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #fff3dc; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.82rem; }
+.fbanner button { border: 0; background: var(--orange); color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 700; cursor: pointer; }

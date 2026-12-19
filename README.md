@@ -60,3 +60,7 @@ Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
 ## v4
 - Mode guidé : exercice par exercice, série par série, avec reps/charge réalisées, repos automatique et aperçu de la suite.
 - Sélecteur d'exercices : recherche multi-mots, bouton AJOUTER toujours visible en haut.
+
+## v5
+- Boutons d'action (Enregistrer, Ajouter, Commencer…) placés dans une barre fixe hors de la zone défilante (corrige la disparition sur iPhone).
+- Sélecteur d'exercices avec filtres Muscles / Équipement / Lieu, recherche renforcée, bannière de filtres actifs.
