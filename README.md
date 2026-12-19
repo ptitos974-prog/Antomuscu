@@ -64,3 +64,9 @@ Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
 ## v5
 - Boutons d'action (Enregistrer, Ajouter, Commencer…) placés dans une barre fixe hors de la zone défilante (corrige la disparition sur iPhone).
 - Sélecteur d'exercices avec filtres Muscles / Équipement / Lieu, recherche renforcée, bannière de filtres actifs.
+
+## v6
+- Onglet « Plus » supprimé : réglages (repos, sons, vibration) dans Entraînements, sauvegarde dans Analyse.
+- Repos réglable par exercice (séance, mode guidé, création de séance).
+- Charges évolutives : +2,5 kg proposés après une série réussie.
+- Mode guidé : charge et répétitions saisies après la série.

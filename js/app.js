@@ -6,6 +6,7 @@
    le bouton ‹ revient à l'écran précédent.
    ========================================================================== */
 
+const APP_VERSION = 'v7';
 const STORAGE_KEY = 'muscuProV2';
 const DRAFT_KEY = 'muscuProDraftV2';
 
@@ -61,7 +62,9 @@ function cleanEx(x) {
 function cleanItem(it) {
     if (!isObj(it) || !getExercise(it.id)) return null;
     if (it.min) return { id: it.id, min: clamp(it.min, 1, 240, 15) };
-    return { id: it.id, sets: clamp(it.sets, 1, 12, 3), reps: clamp(it.reps, 1, 200, 12), kg: Math.max(0, r1(toNum(it.kg))) };
+    const o = { id: it.id, sets: clamp(it.sets, 1, 12, 3), reps: clamp(it.reps, 1, 200, 12), kg: Math.max(0, r1(toNum(it.kg))) };
+    if (it.rest !== undefined && it.rest !== null && String(it.rest).trim() !== '' && Number.isFinite(Number(it.rest))) o.rest = clamp(it.rest, 0, 600, 60);
+    return o;
 }
 const validSrc = s => isObj(s) && (s.mine ? data.sessions.some(x => x.id === s.mine) : PROGRAMS.some(p => p.id === s.pid) && Number.isFinite(Number(s.lvl)) && Number.isFinite(Number(s.idx)));
 
@@ -101,7 +104,7 @@ function saveData() {
 // ---------- État de l'interface ----------
 let tab = 'train';
 let stack = [{ screen: 'train' }];
-const ROOTS = { train: 'train', exercises: 'exercises', analysis: 'analysis', more: 'more' };
+const ROOTS = { train: 'train', exercises: 'exercises', analysis: 'analysis' };
 const ui = { trainTab: 'dash', analysisTab: 'stats', period: 'week', bodyView: 'front', exTab: 'Infos', q: '' };
 let calCursor = (() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; })();
 let custom = { place: [], muscles: [], equipment: [] };
@@ -113,6 +116,8 @@ let pick = { q: '', group: 'Tous', sel: [] };
 let exf = null;         // formulaire d'exercice personnalisé
 let modal = null;
 let rest = null;        // minuteur de repos
+let playLog = false;    // mode guidé : saisie du résultat de la série
+const restFor = id => (workout && workout.rests && workout.rests[id] !== undefined ? workout.rests[id] : data.settings.rest);
 const tm = { phase: 'idle', round: 1, left: 0, last: 0, running: false, lastSec: -1 };
 
 function setTab(t, keepSub) { if (t === 'train' && !keepSub) ui.trainTab = 'dash'; if (t === 'exercises') ui.q = ''; tab = t; stack = [{ screen: ROOTS[t] }]; render(); }
@@ -125,16 +130,33 @@ const current = () => stack[stack.length - 1];
 const srcAttrs = s => (s.mine ? `data-mine="${esc(s.mine)}"` : s.custom ? 'data-custom="1"' : `data-pid="${esc(s.pid)}" data-lvl="${s.lvl}" data-idx="${s.idx}"`);
 const srcFrom = d => (d.mine ? { mine: d.mine } : d.custom ? { custom: true } : { pid: d.pid, lvl: Number(d.lvl), idx: Number(d.idx) });
 
+// Surcharge progressive : on repart de la dernière charge réussie, +2,5 kg (ou +1 kg si léger) si toutes les séries étaient faites avec les reps prévues.
+function suggestKg(exId, baseKg, reps) {
+    for (let k = data.logs.length - 1; k >= 0; k--) {
+        const en = data.logs[k].entries.filter(e => e.exId === exId && !e.cardio);
+        const done = en.filter(e => e.done);
+        if (!done.length) continue;
+        const w = Math.max(...done.map(e => toNum(e.weight)));
+        if (w <= 0) break;
+        const ok = done.length === en.length && done.every(e => toNum(e.reps) >= toNum(reps));
+        if (!ok) return { kg: w, up: false };
+        const kg = Math.max(w + (w >= 20 ? 2.5 : 1), baseKg || 0);
+        return { kg, up: true };
+    }
+    return { kg: baseKg || 0, up: false };
+}
+const withProgress = items => items.map(it => (it.min ? it : { ...it, ...suggestKg(it.id, it.kg, it.reps) }));
+
 function dayContext(p) {
-    if (p.custom) return customDay ? { day: customDay, pid: 'custom', lvl: 0, idx: 0, label: 'Séance personnalisée', custom: true, src: { custom: true } } : null;
+    if (p.custom) return customDay ? { day: { ...customDay, items: withProgress(customDay.items) }, pid: 'custom', lvl: 0, idx: 0, label: 'Séance personnalisée', custom: true, src: { custom: true } } : null;
     if (p.mine) {
         const s = data.sessions.find(x => x.id === p.mine);
         if (!s) return null;
-        return { day: { name: s.name, short: s.name.slice(0, 10), items: s.items.map(i => ({ ...i })) }, pid: 'mine:' + s.id, lvl: 0, idx: 0, label: 'Ma séance', mine: s.id, src: { mine: s.id } };
+        return { day: { name: s.name, short: s.name.slice(0, 10), items: withProgress(s.items.map(i => ({ ...i }))) }, pid: 'mine:' + s.id, lvl: 0, idx: 0, label: 'Ma séance', mine: s.id, src: { mine: s.id } };
     }
     const days = getDays(p.pid, p.lvl);
     if (!days[p.idx]) return null;
-    return { day: days[p.idx], pid: p.pid, lvl: p.lvl, idx: p.idx, label: `Jour ${p.idx + 1} d'entraînement`, src: { pid: p.pid, lvl: p.lvl, idx: p.idx } };
+    return { day: { ...days[p.idx], items: withProgress(days[p.idx].items) }, pid: p.pid, lvl: p.lvl, idx: p.idx, label: `Jour ${p.idx + 1} d'entraînement`, src: { pid: p.pid, lvl: p.lvl, idx: p.idx } };
 }
 function latestLog(pid, lvl, idx) {
     return [...data.logs].reverse().find(l => l.pid === pid && l.lvl === lvl && l.idx === idx);
@@ -221,7 +243,6 @@ function render(keep) {
         case 'exform': html = viewExForm(); title = exf.id ? 'Modifier l’exercice' : 'Nouvel exercice'; break;
         case 'timer': html = viewTimer(); title = 'Minuteur'; break;
         case 'analysis': html = viewAnalysis(); title = 'Analyse'; break;
-        case 'more': html = viewMore(); title = 'Plus'; break;
     }
     let foot = '';
     const fm = html.match(/<div class="footer-fixed">([\s\S]*?)<\/div>/);
@@ -297,7 +318,7 @@ function viewDash() {
         <div class="muted" style="display:flex;justify-content:space-between"><span>Poids actuel :</span>
         <b style="color:var(--text)">${last ? last.kg + ' kg' : '—'}${last && prev ? ` <span class="muted">(${last.kg - prev.kg > 0 ? '+' : ''}${r1(last.kg - prev.kg)} kg)</span>` : ''}</b></div>
         ${last ? lineChart([{ values: ws.slice(-7).map(w => w.kg), color: '#4FB3B0' }], ws.slice(-7).map(w => fmtShort(w.date)), { area: true, height: 140 }) : '<div class="empty">Ajoute ton poids dans Analyse › Mensurations.</div>'}`;
-    return html;
+    return html + viewSettings();
 }
 
 function calendar() {
@@ -361,9 +382,10 @@ function viewBuilder() {
         const sec = e.unit === 's';
         const fields = it.min
             ? `<div class="bf3 one"><label>Minutes<input type="text" inputmode="numeric" data-bi="${i}" data-bk="min" value="${esc(it.min)}"></label></div>`
-            : `<div class="bf3"><label>Séries<input type="text" inputmode="numeric" data-bi="${i}" data-bk="sets" value="${esc(it.sets)}"></label>
+            : `<div class="bf3 four"><label>Séries<input type="text" inputmode="numeric" data-bi="${i}" data-bk="sets" value="${esc(it.sets)}"></label>
                 <label>${sec ? 'Secondes' : 'Reps'}<input type="text" inputmode="numeric" data-bi="${i}" data-bk="reps" value="${esc(it.reps)}"></label>
-                <label>Kg<input type="text" inputmode="decimal" data-bi="${i}" data-bk="kg" value="${esc(it.kg)}"></label></div>`;
+                <label>Kg<input type="text" inputmode="decimal" data-bi="${i}" data-bk="kg" value="${esc(it.kg)}"></label>
+                <label>Repos (s)<input type="text" inputmode="numeric" data-bi="${i}" data-bk="rest" placeholder="${data.settings.rest}" value="${it.rest === undefined ? '' : esc(it.rest)}"></label></div>`;
         return `<div class="block"><div class="bhead">${exerciseThumb(e)}<div class="name grow">${esc(e.name)}</div>
             <button class="mini" data-act="bmove" data-i="${i}" data-d="-1" aria-label="Monter">▲</button><button class="mini" data-act="bmove" data-i="${i}" data-d="1" aria-label="Descendre">▼</button><button class="mini del" data-act="bdel" data-i="${i}" aria-label="Retirer">✕</button></div>${fields}</div>`;
     }).join('');
@@ -444,7 +466,7 @@ function viewDay(p) {
         ${c.day.items.map(it => {
             const e = getExercise(it.id), ep = exercisePct(log, it.id);
             return `<div class="card" data-act="exercise" data-id="${it.id}">${exerciseThumb(e)}
-                <div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${itemLabel(it)}</div></div>
+                <div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${itemLabel(it)}${it.up ? ' <b class="up">↑ progression</b>' : ''}${it.rest !== undefined ? ` · repos ${it.rest} s` : ''}</div></div>
                 ${ep !== null ? `<span class="pct ${ep >= 100 ? 'ok' : ''}">${ep}%</span>` : ''}<span class="arrow">›</span></div>`;
         }).join('')}
         <div style="height:70px"></div>
@@ -458,11 +480,13 @@ function startWorkout(ds) {
     if (!c) { toast('Séance introuvable'); return; }
     const entries = c.day.items.flatMap(it => {
         if (it.min) return [{ exId: it.id, setIdx: 0, cardio: true, minutes: String(it.min), done: false }];
-        return Array.from({ length: it.sets }, (_, i) => ({ exId: it.id, setIdx: i, reps: String(it.reps), weight: String(it.kg), done: false }));
+        return Array.from({ length: it.sets }, (_, i) => ({ exId: it.id, setIdx: i, reps: String(it.reps), weight: String(it.kg), tReps: String(it.reps), tKg: String(it.kg), up: !!it.up, done: false }));
     });
     workout = { ctx: { pid: c.pid, lvl: c.lvl, idx: c.idx, custom: !!c.custom, mine: c.mine || null, plannedId: ds.pl || null }, day: c.day, entries };
     stopRest(false);
-    workout.cur = 0;
+    workout.cur = 0; playLog = false;
+    workout.rests = {};
+    c.day.items.forEach(it => { if (it.rest !== undefined) workout.rests[it.id] = it.rest; });
     saveDraft();
     go('play');
 }
@@ -471,11 +495,10 @@ function saveDraft() {
 }
 function viewWorkout() {
     if (!workout) return '<div class="empty">Aucune séance en cours.</div>';
-    const chips = REST_CHOICES.map(v => `<button class="chip sm ${data.settings.rest === v ? 'active' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Off'}</button>`).join('');
     return `<div class="bar"><div id="wbar"></div></div>
         <div class="muted" id="wlabel" style="margin:-6px 0 8px"></div>
         <button class="btn" style="margin-bottom:10px" data-act="toPlay">▶ MODE GUIDÉ (exercice par exercice)</button>
-        <div class="chips"><span class="muted rl">⏱ Repos auto</span>${chips}<button class="chip sm" data-act="toTimer">Minuteur ›</button></div>
+        <div class="chips"><button class="chip sm" data-act="toTimer">⏱ Minuteur ›</button></div>
         ${workout.day.items.map(it => {
             const e = getExercise(it.id);
             const sec = e.unit === 's';
@@ -489,6 +512,7 @@ function viewWorkout() {
                     <button class="check ${en.done ? 'on' : ''}" data-act="check" data-idx="${idx}">✓</button></div>`).join('');
             return `<div class="block"><div class="bhead">${exerciseThumb(e)}<div class="name grow">${esc(e.name)}</div>
                 <a class="mini" href="${esc(videoUrl(e))}" target="_blank" rel="noopener noreferrer">▶️ Vidéo</a></div>
+                ${it.min ? '' : `<div class="restline">⏱ Repos <select data-exrest="${it.id}">${REST_CHOICES.map(v => `<option value="${v}" ${restFor(it.id) === v ? 'selected' : ''}>${v ? v + ' s' : 'Aucun'}</option>`).join('')}</select></div>`}
                 ${it.min ? '' : `<div class="set head"><span>Série</span><span>Kg</span><span>${sec ? 'Sec' : 'Reps'}</span><span>OK</span></div>`}${rows}</div>`;
         }).join('')}
         <div style="height:120px"></div>
@@ -499,6 +523,14 @@ function nextUndone(from) {
     const n = workout.entries.length;
     for (let k = 1; k <= n; k++) { const j = (from + k) % n; if (!workout.entries[j].done) return j; }
     return -1;
+}
+function lastTime(exId) {
+    for (let k = data.logs.length - 1; k >= 0; k--) {
+        const sets = data.logs[k].entries.filter(e => e.exId === exId && e.done);
+        if (!sets.length) continue;
+        return sets[0].cardio ? `${sets[0].minutes} min` : `${sets.length} × ${Math.max(...sets.map(x => toNum(x.reps)))} à ${Math.max(...sets.map(x => toNum(x.weight)))} kg`;
+    }
+    return '';
 }
 function viewPlay() {
     if (!workout) return '<div class="empty">Aucune séance en cours.</div>';
@@ -516,10 +548,19 @@ function viewPlay() {
     const nx = nextUndone(i), ne = nx >= 0 && nx !== i ? E[nx] : null;
     const doneCount = E.filter(x => x.done).length;
     const dots = same.map(x => `<i class="${x.done ? 'd' : ''} ${x === en ? 'c' : ''}"></i>`).join('');
-    const fields = en.cardio
-        ? `<div class="pfield"><label>Minutes</label><div class="stepper"><button data-act="pstep" data-f="minutes" data-d="-1">−</button><input type="text" inputmode="numeric" data-idx="${i}" data-field="minutes" value="${esc(en.minutes)}"><button data-act="pstep" data-f="minutes" data-d="1">+</button></div></div>`
-        : `<div class="pfield"><label>Charge (kg)</label><div class="stepper"><button data-act="pstep" data-f="weight" data-d="-2.5">−</button><input type="text" inputmode="decimal" data-idx="${i}" data-field="weight" value="${esc(en.weight)}"><button data-act="pstep" data-f="weight" data-d="2.5">+</button></div></div>
-           <div class="pfield"><label>${e.unit === 's' ? 'Secondes effectuées' : 'Répétitions effectuées'}</label><div class="stepper"><button data-act="pstep" data-f="reps" data-d="-1">−</button><input type="text" inputmode="numeric" data-idx="${i}" data-field="reps" value="${esc(en.reps)}"><button data-act="pstep" data-f="reps" data-d="1">+</button></div></div>`;
+    const sec = e.unit === 's';
+    const tR = en.tReps !== undefined ? en.tReps : en.reps, tK = en.tKg !== undefined ? en.tKg : en.weight;
+    const last = lastTime(en.exId);
+    const goal = en.cardio
+        ? `<div class="goal"><div class="gl">OBJECTIF</div><div class="gv">${esc(en.minutes)} min</div></div>`
+        : `<div class="goal"><div class="gl">OBJECTIF</div><div class="gv">${esc(tR)} ${sec ? 'secondes' : 'répétitions'}</div><div class="gk">${toNum(tK) > 0 ? esc(tK) + ' kg' + (en.up ? ' <b class="up">↑</b>' : '') : 'poids du corps'}</div></div>`;
+    const stp = (f, label, d, val) => `<div class="pfield"><label>${label}</label><div class="stepper"><button data-act="pstep" data-f="${f}" data-d="-${d}">−</button><input type="text" inputmode="decimal" data-idx="${i}" data-field="${f}" value="${esc(val)}"><button data-act="pstep" data-f="${f}" data-d="${d}">+</button></div></div>`;
+    const fields = playLog
+        ? `<div class="logbox"><div class="name center">Ce que tu as réalisé</div>${en.cardio ? stp('minutes', 'Minutes', 1, en.minutes) : stp('reps', sec ? 'Secondes' : 'Répétitions', 1, en.reps) + stp('weight', 'Charge utilisée (kg)', 2.5, en.weight)}</div>`
+        : goal + (last ? `<div class="muted center" style="margin-top:6px">Dernière fois : ${esc(last)}</div>` : '');
+    const foot = playLog
+        ? `<button class="btn outline" data-act="pback">‹ Retour</button><button class="btn big" data-act="pdone">✓ VALIDER ET REPOS</button>`
+        : `<button class="btn big" data-act="pfinish">✓ J’AI FINI ${en.cardio ? 'L’EXERCICE' : 'LA SÉRIE'}</button>`;
     return `<div class="bar"><div style="width:${Math.round((doneCount / E.length) * 100)}%"></div></div>
         <div class="muted center" style="margin:-6px 0 8px">Exercice ${exN} / ${items.length} · ${doneCount} / ${E.length} séries faites</div>
         <div class="pcard2"><div class="fig" style="margin:0">${bodyFigure(exerciseFills(e), { view: exerciseView(e), crop: exerciseCrop(e) })}</div>
@@ -529,12 +570,12 @@ function viewPlay() {
             <a class="mini" href="${esc(videoUrl(e))}" target="_blank" rel="noopener noreferrer">▶️ Voir la vidéo</a>
             <button class="mini" data-act="exercise" data-id="${e.id}">ℹ️ Instructions</button></div>
         ${fields}
-        <div class="row" style="margin-top:10px"><button class="btn outline" data-act="pnav" data-d="-1">‹ Précédent</button><button class="btn outline" data-act="pnav" data-d="1">Passer ›</button></div>
+        ${playLog ? '' : `<div class="row" style="margin-top:10px"><button class="btn outline" data-act="pnav" data-d="-1">‹ Précédent</button><button class="btn outline" data-act="pnav" data-d="1">Passer ›</button></div>`}
         ${ne ? `<div class="pnext">Ensuite : <b>${esc(getExercise(ne.exId).name)}</b>${ne.cardio ? '' : ` · série ${E.filter(x => x.exId === ne.exId).indexOf(ne) + 1}`}</div>` : ''}
-        <div class="chips" style="margin-top:8px"><span class="muted rl">⏱ Repos</span>${REST_CHOICES.map(v => `<button class="chip sm ${data.settings.rest === v ? 'active' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Off'}</button>`).join('')}</div>
+        <div class="chips" style="margin-top:8px"><span class="muted rl">⏱ Repos de cet exercice</span>${REST_CHOICES.map(v => `<button class="chip sm ${restFor(en.exId) === v ? 'active' : ''}" data-act="setExRest" data-v="${v}">${v ? v + ' s' : 'Off'}</button>`).join('')}</div>
         <button class="link" style="margin-top:6px" data-act="toList">☰ Voir la liste complète</button>
         <div style="height:130px"></div>
-        <div class="footer-fixed"><button class="btn big" data-act="pdone">✓ ${en.cardio ? 'EXERCICE' : 'SÉRIE'} TERMINÉ${en.cardio ? '' : 'E'}</button></div>`;
+        <div class="footer-fixed">${foot}</div>`;
 }
 function playDone() {
     const i = workout.cur, en = workout.entries[i];
@@ -543,7 +584,8 @@ function playDone() {
     workout.cur = nx >= 0 ? nx : i;
     saveDraft();
     buzz(80);
-    if (nx >= 0 && !en.cardio && data.settings.rest > 0) startRest(data.settings.rest); else stopRest(false);
+    playLog = false;
+    if (nx >= 0 && !en.cardio && restFor(en.exId) > 0) startRest(restFor(en.exId)); else stopRest(false);
     render();
 }
 
@@ -799,7 +841,7 @@ function viewStats() {
         <div class="stat"><b>${data.logs.length ? Math.round(data.logs.reduce((s, l) => s + logPct(l), 0) / data.logs.length) : 0}%</b><span class="muted">réussite moyenne</span></div></div>
         <div class="section">Séances par semaine</div>${barChart(weeklySeries(l => l.length), 'var(--primary)')}
         <div class="section">Volume par semaine (kg)</div>${barChart(weeklySeries(l => Math.round(tonnage(l))), 'var(--accent)')}
-        <div class="section">Records</div>${recs.length ? recs.map(r => `<div class="card" data-act="exercise" data-id="${r.e.id}">${exerciseThumb(r.e)}<div class="grow"><div class="name">${esc(r.e.name)}</div></div><b>${r.kg} kg</b></div>`).join('') : '<div class="empty">Tes records apparaîtront ici.</div>'}`;
+        <div class="section">Records</div>${recs.length ? recs.map(r => `<div class="card" data-act="exercise" data-id="${r.e.id}">${exerciseThumb(r.e)}<div class="grow"><div class="name">${esc(r.e.name)}</div></div><b>${r.kg} kg</b></div>`).join('') : '<div class="empty">Tes records apparaîtront ici.</div>'}` + viewBackup();
 }
 
 function zoneScores() {
@@ -864,24 +906,32 @@ function addMeasure() {
     saveData(); toast('✅ Mesure enregistrée'); render();
 }
 
-// ---------- Plus ----------
-function viewMore() {
+// ---------- Réglages (tableau de bord) et sauvegarde (Analyse) ----------
+function viewSettings() {
     const st = data.settings;
-    return `<div class="section" style="margin-top:6px">Minuteurs</div>
-        <button class="btn" data-act="toTimer">⏱ MINUTEUR TRAVAIL / REPOS</button>
-        <div class="sl">Repos automatique entre les séries</div>
+    return `<div class="section">Réglages de séance</div>
+        <div class="sl" style="margin-top:0">Repos par défaut entre les séries <span class="muted">(réglable aussi exercice par exercice)</span></div>
         <div class="sc">${REST_CHOICES.map(v => `<button class="sch blue ${st.rest === v ? 'on' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Désactivé'}</button>`).join('')}</div>
         <div class="sc" style="margin-top:10px"><button class="sch green ${st.sound ? 'on' : ''}" data-act="toggleSet" data-k="sound">🔔 Sons : ${st.sound ? 'oui' : 'non'}</button>
         <button class="sch green ${st.vibrate ? 'on' : ''}" data-act="toggleSet" data-k="vibrate">📳 Vibration : ${st.vibrate ? 'oui' : 'non'}</button></div>
         <p class="muted" style="margin-top:6px">La vibration n’est pas disponible sur iPhone (les sons le sont).</p>
-        <div class="section">Mes créations</div>
-        <div class="row"><button class="btn outline" data-act="newSession">＋ Séance</button><button class="btn outline" data-act="newEx">＋ Exercice</button></div>
-        <div class="section">Mes données</div>
-        <div class="row"><button class="btn outline" data-act="export">📤 Exporter</button><button class="btn outline" data-act="import">📥 Importer</button></div>
-        <button class="btn danger" data-act="reset" style="margin-top:8px">🗑️ Tout effacer</button>
-        <p class="muted center" style="margin-top:12px">Les données restent sur cet appareil. Pense à exporter de temps en temps.</p>
-        <div class="section">À propos</div>
-        <p class="muted">MuscuPro — ${allExercises().length} exercices, programmes, séances personnelles, planning, minuteurs et suivi. Fonctionne hors-ligne. Les illustrations et textes sont originaux. Ces repères ne remplacent pas l'avis d'un coach ou d'un médecin.</p>`;
+        <div class="section">Version</div>
+        <p class="muted">MuscuPro ${APP_VERSION} · ${allExercises().length} exercices</p>
+        <button class="btn outline small" data-act="forceUpdate">🔄 Forcer la mise à jour</button>`;
+}
+function viewBackup() {
+    return `<div class="section">Sauvegarde</div>
+        <p class="muted">Tes données sont enregistrées uniquement sur cet appareil. Exporte-les de temps en temps pour ne rien perdre (changement de téléphone, effacement des données de Safari).</p>
+        <div class="row" style="margin-top:8px"><button class="btn outline" data-act="export">📤 Exporter</button><button class="btn outline" data-act="import">📥 Importer</button></div>
+        <button class="link" style="margin-top:10px;color:var(--danger)" data-act="reset">Tout effacer</button>`;
+}
+async function forceUpdate() {
+    toast('Mise à jour…');
+    try {
+        if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
+        if (window.caches) (await caches.keys()).forEach(k => caches.delete(k));
+    } catch (e) { /* ignore */ }
+    setTimeout(() => { location.href = location.pathname + '?u=' + Date.now(); }, 600);
 }
 function exportData() {
     const json = JSON.stringify({ ...data, exportDate: new Date().toISOString(), version: 3 }, null, 2);
@@ -1100,8 +1150,8 @@ document.addEventListener('click', e => {
         case 'ui': ui[d.key] = d.val; render(); break;
         case 'day': go('day', { ...srcFrom(d), plannedId: d.pl || null }); break;
         case 'start': startWorkout(d); break;
-        case 'resume': go('play'); break;
-        case 'toList': stack.pop(); go('workout'); break;
+        case 'resume': playLog = false; go('play'); break;
+        case 'toList': playLog = false; stack.pop(); go('workout'); break;
         case 'toPlay': stack.pop(); go('play'); break;
         case 'exercise': ui.exTab = 'Infos'; go('exercise', { id: d.id }); break;
         case 'group': go('group', { group: d.group }); break;
@@ -1110,15 +1160,18 @@ document.addEventListener('click', e => {
             if (i >= 0) data.favorites.splice(i, 1); else data.favorites.push(d.id);
             saveData(); render(true); break;
         }
+        case 'pfinish': playLog = true; initAudio(); render(); break;
+        case 'pback': playLog = false; render(); break;
+        case 'setExRest': { if (workout) { workout.rests = workout.rests || {}; workout.rests[workout.entries[workout.cur].exId] = Number(d.v); saveDraft(); render(true); } break; }
         case 'pdone': playDone(); break;
-        case 'pnav': { const n = workout.entries.length; workout.cur = (workout.cur + Number(d.d) + n) % n; saveDraft(); render(); break; }
+        case 'pnav': { playLog = false; const n = workout.entries.length; workout.cur = (workout.cur + Number(d.d) + n) % n; saveDraft(); render(); break; }
         case 'pstep': {
             const en = workout.entries[workout.cur], f = d.f;
             en[f] = String(Math.max(0, Math.round((toNum(en[f]) + Number(d.d)) * 10) / 10)); saveDraft(); render(true); break;
         }
         case 'check': {
             const en = workout.entries[Number(d.idx)]; en.done = !en.done; el.classList.toggle('on', en.done); saveDraft(); updateWorkoutProgress();
-            if (en.done && !en.cardio && data.settings.rest > 0 && workout.entries.some(x => !x.done)) startRest(data.settings.rest);
+            if (en.done && !en.cardio && restFor(en.exId) > 0 && workout.entries.some(x => !x.done)) startRest(restFor(en.exId));
             break;
         }
         case 'finish': {
@@ -1145,6 +1198,7 @@ document.addEventListener('click', e => {
         case 'filtersClear': custom = { place: [], muscles: [], equipment: [] }; render(true); break;
         case 'addWeight': addWeight(); break;
         case 'addMeasure': addMeasure(); break;
+        case 'forceUpdate': forceUpdate(); break;
         case 'export': exportData(); break;
         case 'import': importData(); break;
         case 'reset': resetAll(); break;
@@ -1212,6 +1266,10 @@ document.addEventListener('click', e => {
     }
 });
 
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.exrest && workout) { workout.rests = workout.rests || {}; workout.rests[t.dataset.exrest] = Number(t.value); saveDraft(); }
+});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && ['pq', 'search'].includes(e.target.id)) e.target.blur(); });
 
 function syncSearch(t) {
