@@ -47,3 +47,12 @@ Si tu avais un ancien raccourci, supprime-le puis recrée-le.
 ## Avertissement
 
 Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
+
+
+## Nouveautés v3
+- **Créer mes séances** : onglet Entraînements › « Mes séances » (ou bouton « Créer ma séance » du tableau de bord). Nom, exercices, séries/reps/kg, ordre, modification, suppression.
+- **Créer mes exercices** : onglet Exercices › « Créer mon exercice » (catégorie, lieu, équipement, muscles, instructions, lien vidéo).
+- **Planning** : « Planifier » sur une séance ou depuis le tableau de bord ; touche un jour du calendrier pour voir / ajouter ; section « Prévu ».
+- **Vidéo** : fiche d'exercice › « Voir une vidéo » (recherche YouTube par défaut) ou colle ton propre lien.
+- **149 exercices** dont de nombreuses machines (pec deck, presse, hack squat, poulies, Smith machine…).
+- **Minuteurs** : repos automatique entre les séries (réglable) et minuteur travail / repos / tours (Tabata, HIIT, Circuit…).
