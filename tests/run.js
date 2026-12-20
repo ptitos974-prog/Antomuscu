@@ -30,6 +30,7 @@ vm.createContext(sandbox);
 const source = FILES.map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8')).join('\n') + `
 ;({ suggestKg, loadStep, getDays, cleanItem, cleanEntry, cleanLog, sanitize, weekStart, weeklySeries, safeUrl, dayMinutes, fmtDuration, itemLabel,
     freshData, dayKey, PROGRAMS, programsForLevel, LEVELS, EXERCISES, getExercise, allExercises, ui, render, go, setTab, viewExercise, pickRows, newPick, setPick: v => { pick = v; }, getPick: () => pick, setBuilder: v => { builder = v; }, setStack: v => { stack = v; }, getFoot: () => curFoot, addExerciseToSession, startSessionWith, defaultItem,
+    planOptions,
     startWorkout, finishWorkout, abandonWorkout, openModal, modalBody, saveSession, cleanEx, openBuilder, getBuilder: () => builder, setModal: v => { modal = v; }, deleteLog, scheduleWeek, weekRange,     setData: v => { data = v; }, getData: () => data, getWorkout: () => workout, getStack: () => stack, setWorkout: v => { workout = v; } })`;
 const A = vm.runInContext(source, sandbox, { filename: 'muscupro-bundle.js' });
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -350,6 +351,21 @@ test('transversal : ajouter un exercice à une séance existante ou nouvelle', (
     A.startSessionWith('pompes');
     assert.deepStrictEqual(plain(A.getBuilder().items), [{ id: 'pompes', sets: 3, reps: 12, kg: 0 }]);
     assert.strictEqual(A.getStack()[A.getStack().length - 1].screen, 'builder');
+});
+
+test('planifier : on visualise le contenu avant de choisir (aperçu de la séance)', () => {
+    A.setData(A.freshData());
+    const date = A.dayKey();
+    A.setModal({ type: 'pick', date, lvl: 0 });
+    let html = A.modalBody();
+    assert(html.includes('data-act="planPreview"') && !html.includes('data-act="planSet"'), 'un tap ouvre l’aperçu, ne planifie plus');
+    const opts = A.planOptions(0), i = opts.findIndex(o => o.src.pid === 'hautbas');
+    A.setModal({ type: 'planview', date, lvl: 0, src: opts[i].src, name: opts[i].name });
+    html = A.modalBody();
+    const day = A.getDays('hautbas', 0)[0];
+    day.items.forEach(it => assert(html.includes(A.getExercise(it.id).name), 'exercice listé : ' + it.id));
+    assert(html.includes('4 × 8') && html.includes('PLANIFIER') && html.includes('data-act="planBack"') && html.includes('id="mdate"'));
+    assert.strictEqual(A.getData().planned.length, 0, 'rien n’est planifié tant qu’on n’a pas confirmé');
 });
 
 // ---------- cohérence des actions ----------

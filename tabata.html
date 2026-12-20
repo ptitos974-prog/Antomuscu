@@ -270,8 +270,15 @@ $('play').onclick=()=>{if(startedAt)return pause();start()};
 $('reset').onclick=()=>reset();
 $('mute').onclick=()=>{muted=!muted;save();drawMute()};
 $('main').onclick=e=>{if(mode==='chrono'&&startedAt&&!e.target.closest('#reset')){laps.push(now());render()}};
-// Double-tap sur l'écran : démarrer / pause (comme sur le modèle ; en chrono, un tap = un tour)
-$('main').ondblclick=e=>{if(mode!=='chrono'&&!e.target.closest('#reset'))$('play').click()};
+// Double-tap n'importe où sur l'écran : démarrer / pause (comme sur le modèle ; en chrono, un tap = un tour).
+// On compte deux « click » rapprochés : l'événement « dblclick » n'existe pas sur iPhone quand le zoom au double-tap est désactivé.
+let lastTap=0,tapX=0,tapY=0;
+document.addEventListener('click',e=>{
+  if(mode==='chrono'||e.target.closest('button,dialog,nav,input,#picker'))return;
+  const n=Date.now();
+  if(n-lastTap<400&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<50){lastTap=0;$('play').click();return}
+  lastTap=n;tapX=e.clientX;tapY=e.clientY;
+});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.mode!==mode)setMode(b.dataset.mode)});
 
 const isCount=k=>k==='rounds'||k==='cycles';

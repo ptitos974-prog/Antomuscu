@@ -121,7 +121,9 @@ document.addEventListener('click', e => {
         case 'calDay': openModal({ type: 'day', date: d.date }); break;
         case 'openPlan': openModal({ type: 'pick', date: d.date || dayKey(), lvl: Number(ui.progLevel) || 0 }); break;
         case 'planDay': { const src = srcFrom(d); openModal({ type: 'plan', src, name: srcName(src), date: dayKey() }); break; }
-        case 'planSet': { const o = planOptions(modal.lvl || 0)[Number(d.i)]; if (o && addPlanned(($('mdate') || {}).value || '', o.src, o.name)) closeModal(); break; }
+        case 'planPreview': { const o = planOptions(modal.lvl || 0)[Number(d.i)]; if (o) openModal({ type: 'planview', date: ($('mdate') || {}).value || modal.date, lvl: modal.lvl || 0, src: o.src, name: o.name }); break; }
+        case 'planBack': openModal({ type: 'pick', date: ($('mdate') || {}).value || modal.date, lvl: modal.lvl || 0 }); break;
+        case 'planViewOk': if (addPlanned(($('mdate') || {}).value || '', modal.src, modal.name)) closeModal(); break;
         case 'planCreate': {   // créer sa propre séance pour la date choisie
             const dv = ($('mdate') || {}).value || modal.date;
             if (!/^\d{4}-\d{2}-\d{2}$/.test(dv) || dv < dayKey()) { toast('⚠️ Choisis une date à partir d’aujourd’hui'); break; }

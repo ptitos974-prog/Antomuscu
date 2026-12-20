@@ -101,14 +101,23 @@ function modalBody() {
             ${data.sessions.map(s => { const has = s.items.some(it => it.id === e.id); return `<div class="pickopt" data-act="addToMine" data-mine="${esc(s.id)}"><div class="name">${esc(s.name)}</div><div class="muted">${s.items.length} exercice${s.items.length > 1 ? 's' : ''}${has ? ' · ✓ déjà dedans' : ''}</div></div>`; }).join('')}
             <button class="btn outline" style="margin-top:8px" data-act="closeModal">ANNULER</button>`;
     }
+    if (modal.type === 'planview') {   // contenu de la séance choisie, avant de la planifier
+        const c = dayContext(modal.src);
+        if (!c) return '<div class="empty">Séance introuvable.</div><button class="btn outline" data-act="closeModal">FERMER</button>';
+        return `<h3>${esc(c.day.name)}</h3>
+            <div class="muted" style="margin-bottom:8px">${esc(c.label)} · ${c.day.items.length} exercice${c.day.items.length > 1 ? 's' : ''} · ~ ${fmtDuration(dayMinutes(c.day))}</div>
+            <div class="sl" style="margin-top:0">Date</div>${dateField(modal.date)}
+            <div class="row" style="margin-bottom:10px"><button class="btn outline" data-act="planBack">‹ RETOUR</button><button class="btn" data-act="planViewOk">PLANIFIER</button></div>
+            ${c.day.items.map(it => { const e = getExercise(it.id); return `<div class="card static">${exerciseThumb(e)}<div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${itemLabel(it)}${it.up ? ' <b class="up">↑ progression</b>' : it.down ? ' <b class="dn">↓ allègement</b>' : ''}</div></div></div>`; }).join('')}`;
+    }
     if (modal.type === 'pick') {
         const lvl = modal.lvl || 0, opts = planOptions(lvl);
-        const row = (o, i) => `<div class="pickopt" data-act="planSet" data-i="${i}"><div class="name">${esc(o.name)}</div><div class="muted">${esc(o.sub)}</div></div>`;
+        const row = (o, i) => `<div class="pickopt" data-act="planPreview" data-i="${i}"><div class="name">${esc(o.name)}</div><div class="muted">${esc(o.sub)}</div></div>`;
         const mine = opts.map((o, i) => (o.src.mine ? row(o, i) : '')).join(''), progs = opts.map((o, i) => (o.src.mine ? '' : row(o, i))).join('');
         return `<h3>Planifier une séance</h3><div class="sl" style="margin-top:0">Date</div>${dateField(modal.date)}
             <button class="btn" data-act="planCreate">＋ CRÉER MA SÉANCE</button>
             ${mine ? `<div class="sl">Mes séances</div>${mine}` : '<p class="muted" style="margin-top:6px">Tu n’as pas encore de séance perso : compose la tienne avec les exercices de la bibliothèque.</p>'}
-            <div class="sl">Ou un programme prêt à l’emploi</div>
+            <div class="sl">Ou un programme prêt à l’emploi <span class="muted">· touche pour voir le contenu</span></div>
             <div class="seg">${LEVELS.map((l, i) => `<button class="${lvl === i ? 'on' : ''}" data-act="planLvl" data-v="${i}">${l}</button>`).join('')}</div>
             ${progs}
             <button class="btn outline" style="margin-top:8px" data-act="closeModal">ANNULER</button>`;
