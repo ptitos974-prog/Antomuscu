@@ -55,7 +55,8 @@ function exerciseBody() {
 }
 function viewGroup(group) {
     const list = allExercises().filter(e => (group === 'Favoris' ? data.favorites.includes(e.id) : group === 'Mes exercices' ? e.custom : e.group === group) && matchExercise(e, ''));
-    return (filtersActive() ? '<div class="muted" style="margin-bottom:8px">Filtres de personnalisation actifs.</div>' : '') + exerciseRows(list, 200);
+    const care = group === 'Tendinites' ? '<div class="fbanner" style="display:block">🩹 <b>Exercices de réhabilitation et de prévention.</b> Surtout lents (3 à 4 s) et isométriques ; une gêne ≤ 3/10 qui ne dure pas après la séance est généralement tolérée. Une douleur vive, qui augmente ou qui persiste : arrête et consulte un médecin ou un kiné. Ces fiches ne remplacent pas un avis médical.</div>' : '';
+    return care + (filtersActive() ? '<div class="muted" style="margin-bottom:8px">Filtres de personnalisation actifs.</div>' : '') + exerciseRows(list, 200);
 }
 
 // Fiche exercice : Infos / Muscles / Historique / Progrès
@@ -83,7 +84,8 @@ function viewExercise(e) {
     const title = `<h2 class="page">${esc(e.name)}</h2><div class="muted">${esc(e.group)} · ${esc(e.place)} · ${esc(e.equipment)}</div>`;
     if (t === 'Infos') {
         const mine = data.videos[e.id];
-        return tabs + fig + title +
+        const care = e.group === 'Tendinites' ? '<div class="fbanner" style="display:block;margin:8px 0">🩹 Gêne ≤ 3/10 tolérée si elle ne dure pas après la séance. Douleur vive, qui augmente ou qui persiste : arrête et consulte un médecin ou un kiné.</div>' : '';
+        return tabs + fig + title + care +
             `<a class="btn vid" href="${esc(videoUrl(e))}" target="_blank" rel="noopener noreferrer">▶️ ${mine ? 'VOIR MA VIDÉO' : 'VOIR UNE VIDÉO DE L’EXERCICE'}</a>
             <button class="btn outline" style="margin-top:8px" data-act="setVideo" data-id="${e.id}">🔗 ${mine ? 'Changer mon lien vidéo' : 'Coller mon propre lien vidéo'}</button>
             <p class="muted" style="margin-top:6px">${mine ? 'Ton lien personnel est utilisé.' : 'Sans lien personnel, la vidéo s’ouvre sur une recherche YouTube de cet exercice.'}</p>
@@ -98,7 +100,7 @@ function viewExercise(e) {
     const sessions = exerciseSessions(e.id);
     if (t === 'Historique') {
         return tabs + title + (sessions.length ? [...sessions].reverse().map(s => `<div class="hist"><b>${fmtDate(s.date)}</b>
-            <div class="muted">${s.sets.map(x => x.cardio ? `${x.minutes} min` : `${x.reps} × ${x.weight || 0} kg`).join(' · ')}</div></div>`).join('')
+            <div class="muted">${s.sets.map(x => x.cardio ? `${x.minutes} min` : e.unit === 's' ? `${x.reps} s${toNum(x.weight) ? ` × ${x.weight} kg` : ''}` : `${x.reps} × ${x.weight || 0} kg`).join(' · ')}</div></div>`).join('')
             : '<div class="empty">Aucune série enregistrée pour cet exercice.</div>');
     }
     const last7 = sessions.slice(-7), labels = last7.map(s => fmtShort(s.date));

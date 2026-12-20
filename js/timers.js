@@ -102,12 +102,21 @@ function modalBody() {
         const logs = data.logs.filter(l => l.date === modal.date), pl = data.planned.filter(p => p.date === modal.date);
         const today = dayKey();
         return `<h3 style="text-transform:capitalize">${fmtLong(modal.date)}</h3>
-            ${logs.map(l => `<div class="card static"><div class="ring ${ringClass(logPct(l))}">${logPct(l)}%</div><div class="grow"><div class="name">${esc(l.name)}</div><div class="muted">Fait · ${l.done}/${l.total} séries</div></div><button class="mini del" data-act="delLog" data-id="${esc(l.id)}" aria-label="Supprimer cette séance">🗑️</button></div>`).join('')}
+            ${logs.map(l => `<div class="card static"><div class="ring ${ringClass(logPct(l))}">${logPct(l)}%</div><div class="grow"><div class="name">${esc(l.name)}</div><div class="muted">Fait · ${l.done}/${l.total} séries${l.kcal ? ` · ~${l.kcal} kcal` : ''}</div></div><button class="mini del" data-act="delLog" data-id="${esc(l.id)}" aria-label="Supprimer cette séance">🗑️</button></div>`).join('')}
             ${pl.map(p => `<div class="card static"><div class="dbadge">📅</div><div class="grow"><div class="name">${esc(p.name)}</div><div class="muted">Prévu</div></div>
                 <button class="mini" data-act="planGo" data-id="${esc(p.id)}">▶️ Ouvrir</button><button class="mini del" data-act="planDel" data-id="${esc(p.id)}" aria-label="Retirer">✕</button></div>`).join('')}
             ${!logs.length && !pl.length ? '<div class="empty">Rien de prévu ce jour.</div>' : ''}
             ${modal.date >= today ? `<button class="btn" style="margin-top:6px" data-act="openPlan" data-date="${modal.date}">＋ PLANIFIER UNE SÉANCE</button>` : ''}
             <button class="btn outline" style="margin-top:8px" data-act="closeModal">FERMER</button>`;
+    }
+    if (modal.type === 'recap') {
+        return `<h3>${modal.pct === 100 ? '🏆 Séance complète !' : '✅ Séance enregistrée'}</h3>
+            <div class="muted" style="margin-bottom:10px">${esc(modal.name)}</div>
+            <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><b>~${modal.kcal}</b><span class="muted">kcal</span></div>
+            <div class="stat"><b>${modal.min}</b><span class="muted">min</span></div>
+            <div class="stat"><b>${modal.done}/${modal.total}</b><span class="muted">séries</span></div></div>
+            <p class="muted" style="margin:8px 0 12px">Estimation indicative (${modal.estimated ? `calculée pour ${modal.kg} kg : ajoute ton poids dans Analyse › Mensurations pour l’affiner` : `calculée pour ${modal.kg} kg`}). Elle peut varier de ±25 % selon l’intensité.</p>
+            <button class="btn" data-act="closeModal">SUPER !</button>`;
     }
     if (modal.type === 'addto') {
         const e = getExercise(modal.id);

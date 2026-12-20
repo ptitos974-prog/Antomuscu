@@ -32,7 +32,7 @@ const source = FILES.map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8
     freshData, dayKey, PROGRAMS, programsForLevel, LEVELS, EXERCISES, getExercise, allExercises, ui, render, go, setTab, viewExercise, pickRows, newPick, setPick: v => { pick = v; }, getPick: () => pick, setBuilder: v => { builder = v; }, setStack: v => { stack = v; }, getFoot: () => curFoot, addExerciseToSession, startSessionWith, defaultItem,
     planOptions, openExerciseFromModal, applyData, est1RM, best1RM, measureImproved, exerciseThumb, thumbCache,
     startWorkout, finishWorkout, abandonWorkout, openModal, modalBody, saveSession, cleanEx, openBuilder, getBuilder: () => builder, setModal: v => { modal = v; }, deleteLog, scheduleWeek, weekRange,     setData: v => { data = v; }, getData: () => data, getWorkout: () => workout, getStack: () => stack, setWorkout: v => { workout = v; },
-    backupStatus, backupBanner, markExported, snoozeBackup, daysBetween, addDays, ZONE_LABEL, PLACES, EQUIPMENTS, GROUPS })`;
+    estimateSession, cardioMet, currentKg, backupStatus, backupBanner, markExported, snoozeBackup, daysBetween, addDays, ZONE_LABEL, PLACES, EQUIPMENTS, GROUPS })`;
 const A = vm.runInContext(source, sandbox, { filename: 'muscupro-bundle.js' });
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -498,6 +498,48 @@ test('tabata.html : zoom autorisé ; sw.js met les polices Google en cache', () 
     assert(!/maximum-scale|user-scalable=no/.test(fs.readFileSync(path.join(root, 'tabata.html'), 'utf8')), 'tabata.html bloque le zoom');
     const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
     assert(sw.includes('fonts.googleapis.com') && sw.includes('fonts.gstatic.com') && sw.includes("'opaque'"));
+});
+
+// ---------- v17 : calories, tendinites ----------
+test('calories : estimation par MET, poids par défaut, durée réelle bornée', () => {
+    const f = n => Array.from({ length: n }, (_, i) => ({ exId: 'squat', setIdx: i, reps: '10', weight: '0', done: true }));
+    const rest = () => 60;
+    const a = A.estimateSession(f(10), rest, 70, 0);   // 10 séries × (45 + 60) s = 17,5 min
+    assert.strictEqual(a.min, 18);
+    assert.strictEqual(a.kcal, Math.round(70 * (17.5 / 60) * 4.5));
+    assert.strictEqual(a.estimated, false);
+    assert.strictEqual(A.estimateSession(f(10), rest, 0, 0).kg, 70, 'poids par défaut');
+    assert.strictEqual(A.estimateSession(f(10), rest, 0, 0).estimated, true);
+    assert(A.estimateSession(f(10), rest, 70, 600).kcal <= Math.round(70 * (17.5 * 1.8 / 60) * 4.5) + 1, 'séance oubliée ouverte : plafonnée');
+    assert(A.estimateSession(f(10), rest, 70, 1).kcal >= Math.round(70 * (17.5 * 0.5 / 60) * 4.5) - 1, 'durée trop courte : plancher');
+    const c = A.estimateSession([{ exId: 'course', cardio: true, minutes: '30', done: true }, { exId: 'squat', setIdx: 0, reps: '5', weight: '0', done: false }], rest, 60, 0);
+    assert.strictEqual(c.kcal, 300, 'course : 10 MET × 60 kg × 0,5 h');
+    assert.strictEqual(c.min, 30);
+    assert.strictEqual(A.estimateSession([], rest, 70, 0).kcal, 0, 'rien de coché : 0 kcal');
+    assert(A.cardioMet('marche-rapide') < A.cardioMet('sprints') && A.cardioMet('inconnu') === 7);
+});
+test('calories : conservées dans la séance enregistrée, validées à l’import', () => {
+    const d = A.sanitize({ logs: [{ ...nLogs(1)[0], min: 40, kcal: 250 }, { ...nLogs(2)[1], min: -5, kcal: 'abc' }] });
+    assert.strictEqual(d.logs[0].kcal, 250); assert.strictEqual(d.logs[0].min, 40);
+    assert.strictEqual(d.logs[1].kcal, 0); assert.strictEqual(d.logs[1].min, 0);
+});
+test('tendinites : catégorie dédiée avec exercices lents ou isométriques', () => {
+    const t = A.EXERCISES.filter(e => e.group === 'Tendinites');
+    assert(t.length >= 15, 'au moins 15 exercices');
+    assert(A.GROUPS.some(g => g.name === 'Tendinites'));
+    assert(t.some(e => e.unit === 's'), 'des isométriques en secondes');
+    assert(t.every(e => e.type === 'force' && e.steps.some(s => /secondes|douleur/.test(s))), 'consigne de tempo ou de douleur');
+});
+
+test('tendinites : jamais de hausse de charge automatique (la douleur décide, pas le tableau)', () => {
+    A.setData(A.sanitize({ logs: [log('2026-03-01', set('ext-poignet-excentrique', 12, 2), set('ext-poignet-excentrique', 12, 2))] }));
+    assert.deepStrictEqual(plain(A.suggestKg('ext-poignet-excentrique', 1, 12)), { kg: 2, up: false });
+    A.setData(A.sanitize({ logs: [log('2026-03-01', set('curl', 12, 2), set('curl', 12, 2))] }));
+    assert.strictEqual(A.suggestKg('curl', 1, 12).up, true, 'les autres exercices progressent toujours');
+});
+test('tendinites : encadré de prudence sur la fiche et historique des isométriques en secondes', () => {
+    assert(A.viewExercise(A.getExercise('poignet-isometrique')).includes('3/10'));
+    assert(!A.viewExercise(A.getExercise('curl')).includes('3/10'));
 });
 
 // ---------- cohérence des actions ----------

@@ -32,7 +32,8 @@ function viewStats() {
         <div class="stat"><b>${data.logs.length}</b><span class="muted">séances</span></div>
         <div class="stat"><b>${sets}</b><span class="muted">séries faites</span></div>
         <div class="stat"><b>${Math.round(tonnage(data.logs)).toLocaleString('fr-FR')}</b><span class="muted">kg soulevés</span></div>
-        <div class="stat"><b>${data.logs.length ? Math.round(data.logs.reduce((s, l) => s + logPct(l), 0) / data.logs.length) : 0}%</b><span class="muted">réussite moyenne</span></div></div>
+        <div class="stat"><b>${data.logs.length ? Math.round(data.logs.reduce((s, l) => s + logPct(l), 0) / data.logs.length) : 0}%</b><span class="muted">réussite moyenne</span></div>
+        <div class="stat"><b>${data.logs.reduce((s, l) => s + (l.kcal || 0), 0).toLocaleString('fr-FR')}</b><span class="muted">kcal dépensées (est.)</span></div></div>
         <div class="section">Séances par semaine (depuis le lundi indiqué)</div>${barChart(weeklySeries(l => l.length), 'var(--primary)')}
         <div class="section">Volume par semaine (kg)</div>${barChart(weeklySeries(l => Math.round(tonnage(l))), 'var(--accent)')}
         <div class="section">Records <span class="muted">· 1RM estimé (Epley)</span></div>${recs.length ? recs.map(r => `<div class="card" data-act="exercise" data-id="${r.e.id}">${exerciseThumb(r.e)}<div class="grow"><div class="name">${esc(r.e.name)}</div><div class="muted">Charge max : ${r.kg} kg</div></div><b>${r.rm} kg</b></div>`).join('') : '<div class="empty">Tes records apparaîtront ici.</div>'}`;

@@ -109,7 +109,7 @@ function viewHistory() {
     return [...data.logs].reverse().slice(0, 60).map(l => {
         const pct = logPct(l);
         return `<div class="card static"><div class="ring ${ringClass(pct)}">${pct}%</div>
-            <div class="grow"><div class="name">${esc(l.name)}</div><div class="muted">${fmtDate(l.date)} · ${l.done}/${l.total} séries</div></div><button class="mini del" data-act="delLog" data-id="${esc(l.id)}" aria-label="Supprimer cette séance">🗑️</button></div>`;
+            <div class="grow"><div class="name">${esc(l.name)}</div><div class="muted">${fmtDate(l.date)} · ${l.done}/${l.total} séries${l.kcal ? ` · ~${l.kcal} kcal` : ''}</div></div><button class="mini del" data-act="delLog" data-id="${esc(l.id)}" aria-label="Supprimer cette séance">🗑️</button></div>`;
     }).join('');
 }
 
@@ -303,7 +303,7 @@ function startWorkout(ds) {
         if (it.min) return [{ exId: it.id, setIdx: 0, cardio: true, minutes: String(it.min), done: false }];
         return Array.from({ length: it.sets }, (_, i) => ({ exId: it.id, setIdx: i, reps: String(it.reps), weight: String(it.kg), tReps: String(it.reps), tKg: String(it.kg), up: !!it.up, down: !!it.down, done: false }));
     });
-    workout = { ctx: { pid: c.pid, lvl: c.lvl, idx: c.idx, custom: !!c.custom, mine: c.mine || null, plannedId: ds.pl || null }, day: c.day, entries };
+    workout = { ctx: { pid: c.pid, lvl: c.lvl, idx: c.idx, custom: !!c.custom, mine: c.mine || null, plannedId: ds.pl || null }, day: c.day, entries, t0: Date.now() };
     stopRest(false);
     workout.cur = 0; playLog = false;
     workout.rests = {};
@@ -428,7 +428,8 @@ function updateWorkoutProgress() {
 function finishWorkout() {
     const w = workout;
     const done = w.entries.filter(e => e.done).length, total = w.entries.length;
-    data.logs.push({ id: String(Date.now()), date: dayKey(), pid: w.ctx.pid, lvl: w.ctx.lvl, idx: w.ctx.idx, name: w.day.name, short: w.day.short || 'perso', done, total, entries: w.entries });
+    const est = estimateSession(w.entries, id => (w.rests && w.rests[id] !== undefined ? w.rests[id] : data.settings.rest), currentKg(), w.t0 ? (Date.now() - w.t0) / 60000 : 0);
+    data.logs.push({ id: String(Date.now()), date: dayKey(), pid: w.ctx.pid, lvl: w.ctx.lvl, idx: w.ctx.idx, name: w.day.name, short: w.day.short || 'perso', done, total, entries: w.entries, min: est.min, kcal: est.kcal });
     let msg = Math.round((done / total) * 100) === 100 ? '🏆 Bravo ! Séance complète' : `✅ Séance enregistrée (${Math.round((done / total) * 100)}%)`;
     // la séance planifiée correspondante est « faite »
     let pi = w.ctx.plannedId ? data.planned.findIndex(p => p.id === w.ctx.plannedId) : -1;
@@ -436,7 +437,8 @@ function finishWorkout() {
     if (pi >= 0) data.planned.splice(pi, 1);
     saveData();
     workout = null; saveDraft(); stopRest(false);
-    toast(msg);
     ui.trainTab = 'dash';
     setTab('train');
+    if (done > 0) openModal({ type: 'recap', name: w.day.name, pct: Math.round((done / total) * 100), done, total, ...est });
+    else toast(msg);
 }

@@ -6,7 +6,7 @@
    le bouton ‹ revient à l'écran précédent.
    ========================================================================== */
 
-const APP_VERSION = 'v16';
+const APP_VERSION = 'v18';
 const DATA_VERSION = 4;   // format des données sauvegardées / exportées
 const STORAGE_KEY = 'muscuProV2';
 const DRAFT_KEY = 'muscuProDraftV2';
@@ -68,6 +68,24 @@ function cleanItem(it) {
     if (it.rest !== undefined && it.rest !== null && String(it.rest).trim() !== '' && Number.isFinite(Number(it.rest))) o.rest = clamp(it.rest, 0, 600, 60);
     return o;
 }
+// ---------- Calories (estimation par MET : kcal = MET × poids × heures) ----------
+const DEFAULT_KG = 70, MET_FORCE = 4.5, SET_SECONDS = 45;
+const CARDIO_MET = [[/marche-rapide|marche-inclinee/, 4.5], [/escalier/, 8], [/velo|elliptique|rameur|ski-erg|natation|shadow/, 7],
+    [/air-bike|battle|traineau|box-jump|montees|skater|burpees/, 9], [/course|corde|sprints|jumping/, 10], [/tapis/, 7]];
+const cardioMet = id => { const m = CARDIO_MET.find(([re]) => re.test(id)); return m ? m[1] : 7; };
+const currentKg = (d = data) => (d.weights.length ? d.weights[d.weights.length - 1].kg : 0);
+// entries : séries cochées ; restOf(exId) : repos entre séries (s) ; elapsedMin : durée réelle si connue
+function estimateSession(entries, restOf, kg, elapsedMin) {
+    const w = kg > 0 ? kg : DEFAULT_KG;
+    const done = entries.filter(e => e.done);
+    const cardio = done.filter(e => e.cardio), force = done.filter(e => !e.cardio);
+    const cardioMin = cardio.reduce((s, e) => s + Math.max(0, toNum(e.minutes)), 0);
+    const estForce = force.reduce((s, e) => s + (SET_SECONDS + Math.max(0, restOf(e.exId))) / 60, 0);
+    let forceMin = estForce;
+    if (elapsedMin > 0 && force.length) forceMin = Math.min(Math.max(elapsedMin - cardioMin, estForce * 0.5), estForce * 1.8);
+    const kcal = w * (forceMin / 60 * MET_FORCE + cardio.reduce((s, e) => s + Math.max(0, toNum(e.minutes)) / 60 * cardioMet(e.exId), 0));
+    return { min: Math.round(forceMin + cardioMin), kcal: Math.round(kcal), kg: w, estimated: !(kg > 0) };
+}
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const validSrc = (s, sessions) => isObj(s) && (s.mine ? sessions.some(x => x.id === s.mine) : PROGRAMS.some(p => p.id === s.pid) && Number.isFinite(Number(s.lvl)) && Number.isFinite(Number(s.idx)));
 
@@ -83,7 +101,8 @@ function cleanLog(l) {
     return {
         id: String(l.id ?? ''), date: l.date, pid: String(l.pid ?? 'custom').slice(0, 60), lvl: clamp(l.lvl, 0, 9, 0), idx: clamp(l.idx, 0, 99, 0),
         name: String(l.name || 'Séance').slice(0, 60), short: String(l.short || 'perso').slice(0, 30),
-        done: entries.filter(e => e.done).length, total: entries.length, entries
+        done: entries.filter(e => e.done).length, total: entries.length, entries,
+        min: clamp(l.min, 0, 600, 0), kcal: clamp(l.kcal, 0, 5000, 0)
     };
 }
 
@@ -184,6 +203,7 @@ function suggestKg(exId, baseKg, reps) {
     }
     const [a, b] = hist;
     if (!a || a.w <= 0) return { kg: baseKg || 0, up: false };
+    if (e && e.group === 'Tendinites') return { kg: a.w, up: false };   // rééducation : jamais de hausse automatique
     if (a.ok) return { kg: Math.max(r1(a.w + loadStep(e, a.w)), baseKg || 0), up: true };
     if (b && !b.ok && b.w >= a.w) return { kg: Math.max(0, Math.round(a.w * 0.9 * 2) / 2), up: false, down: true };
     return { kg: a.w, up: false };
