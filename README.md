@@ -1,72 +1,10 @@
-# MuscuPro
 
-Application web (PWA) de musculation : programmes par niveau, plan de chaque entraînement, fiches exercices illustrées,
-suivi (calendrier, poids, mensurations) et analyse des muscles travaillés. Fonctionne hors-ligne, données stockées sur l'appareil.
-
-## Écrans
-
-- **Entraînements** : tableau de bord (programme en cours, prochains jours, calendrier, courbe de poids), historique, choix du programme (3 programmes × 2 niveaux).
-- **Plan du jour** : liste des exercices avec vignette du muscle ciblé, séries × reps × kg, % réalisé, bouton « Commencer l'entraînement ».
-- **Séance** : saisie kg / reps, cases à cocher, progression, reprise si l'app est fermée.
-- **Exercices** : catégories, recherche, feuille « Personnalise tes entraînements » (lieu, muscles, équipement), création d'une séance depuis les filtres, favoris.
-- **Fiche exercice** : Infos (schéma face/dos + instructions), Muscles, Historique, Progrès (courbes kg et reps, record).
-- **Analyse** : Statistiques (volume, records), Muscles (silhouette avec % par muscle + anneau par groupe, période dernière/semaine/mois/tout), Mensurations (poids, tour de taille, etc.).
-- **Plus** : export / import / effacement des données.
-
-## Structure
-
-```
-index.html            page
-css/style.css         styles
-js/data.js            exercices, programmes, niveaux (à enrichir ici)
-js/body.js            silhouettes anatomiques SVG (dessin original)
-js/app.js             navigation, séance, suivi, analyse, sauvegarde
-sw.js                 service worker (hors-ligne)
-manifest.webmanifest  installation sur l'écran d'accueil
-icon-*.png            icônes
-```
-
-## Publier sur GitHub Pages
-
-1. Envoie **tout le contenu** de ce dossier à la racine du dépôt (branche `main`).
-2. *Settings → Pages* → Source : **Deploy from a branch**, branche `main`, dossier `/ (root)`.
-3. L'app est disponible sur `https://<ton-user>.github.io/<depot>/`.
-4. iPhone : Safari → Partager → *Sur l'écran d'accueil* (plein écran, sans barre Safari).
-
-Si tu avais un ancien raccourci, supprime-le puis recrée-le.
-
-## Mettre à jour
-
-À chaque publication, change `CACHE_VERSION` dans `sw.js` (ex. `muscupro-v3`). L'app se recharge d'elle-même une fois.
-
-## Personnaliser
-
-- Exercices : `EXERCISES` dans `js/data.js` (muscles principaux `main`, secondaires `sec`, étapes).
-- Programmes : `PROGRAMS` (jours, séries, charges). Le niveau Avancé ajoute une série, +15 % de charge et +5 min de cardio.
-
-## Avertissement
-
-Repères indicatifs : ne remplace pas l'avis d'un coach ou d'un médecin.
-
-
-## Nouveautés v3
-- **Créer mes séances** : onglet Entraînements › « Mes séances » (ou bouton « Créer ma séance » du tableau de bord). Nom, exercices, séries/reps/kg, ordre, modification, suppression.
-- **Créer mes exercices** : onglet Exercices › « Créer mon exercice » (catégorie, lieu, équipement, muscles, instructions, lien vidéo).
-- **Planning** : « Planifier » sur une séance ou depuis le tableau de bord ; touche un jour du calendrier pour voir / ajouter ; section « Prévu ».
-- **Vidéo** : fiche d'exercice › « Voir une vidéo » (recherche YouTube par défaut) ou colle ton propre lien.
-- **149 exercices** dont de nombreuses machines (pec deck, presse, hack squat, poulies, Smith machine…).
-- **Minuteurs** : repos automatique entre les séries (réglable) et minuteur travail / repos / tours (Tabata, HIIT, Circuit…).
-
-## v4
-- Mode guidé : exercice par exercice, série par série, avec reps/charge réalisées, repos automatique et aperçu de la suite.
-- Sélecteur d'exercices : recherche multi-mots, bouton AJOUTER toujours visible en haut.
-
-## v5
-- Boutons d'action (Enregistrer, Ajouter, Commencer…) placés dans une barre fixe hors de la zone défilante (corrige la disparition sur iPhone).
-- Sélecteur d'exercices avec filtres Muscles / Équipement / Lieu, recherche renforcée, bannière de filtres actifs.
-
-## v6
-- Onglet « Plus » supprimé : réglages (repos, sons, vibration) dans Entraînements, sauvegarde dans Analyse.
-- Repos réglable par exercice (séance, mode guidé, création de séance).
-- Charges évolutives : +2,5 kg proposés après une série réussie.
-- Mode guidé : charge et répétitions saisies après la série.
+## v11 / v12
+- **Première page** : le « Programme de la semaine » est retiré (le calendrier reste). « Programmer ma semaine » depuis la fiche d'un programme place toujours les séances dans le calendrier.
+- **Planifier depuis le calendrier** : le choix de séance propose maintenant « ＋ Créer ma séance » (la séance créée est planifiée directement à la date choisie), puis « Mes séances », puis les programmes prêts à l'emploi.
+- **Minuteur** : plus d'état « Terminé ». À la fin d'une série (mélodie, vibration, flash, notification) le compteur de séries augmente et le minuteur se relance à zéro, prêt pour la suivante. Le compteur s'affiche dans le titre (« Minuteur · 3 séries ») et sous le chrono en mode Minuteur ; le bouton ↻ le remet à zéro, modifier un réglage le conserve. Double-tap sur l'écran = démarrer / pause (hors chronomètre).
+- **Séance en cours protégée** : lancer une autre séance demande confirmation, et « Abandonner la séance » (tableau de bord, liste, mode guidé) supprime le brouillon sans rien enregistrer.
+- **Repos** : le minuteur de repos continue quand on ouvre une fiche exercice pendant la séance.
+- **Charges du niveau Avancé** arrondies à de vrais paliers (35 kg au lieu de 34,5 kg).
+- **Import sécurisé** : l'identifiant d'un exercice personnalisé doit être simple (lettres, chiffres, - et _) et ne pas reprendre celui d'un exercice intégré.
+- **Sélecteur ⇄ fiche exercice** : un bouton ℹ️ sur chaque ligne du sélecteur ouvre la fiche (schéma, instructions, vidéo) sans perdre la sélection ni la place dans la liste. Depuis une fiche, « ＋ Ajouter à ma séance » (si tu composes une séance) ou « ＋ Ajouter à une séance » (nouvelle séance déjà garnie, ou ajout à la fin d'une de Mes séances, sans doublon).
