@@ -128,8 +128,14 @@ function exerciseCrop(e) {
     if (e.main.every(z => upper.includes(z))) return 'upper';
     return 'full';
 }
+// Le SVG ne dépend que des muscles, de la vue et du cadrage : on le calcule une seule fois par combinaison.
+const thumbCache = new Map();
 function exerciseThumb(e) {
-    return `<div class="thumb">${bodyFigure(exerciseFills(e), { view: exerciseView(e), crop: exerciseCrop(e) })}</div>`;
+    const view = exerciseView(e), crop = exerciseCrop(e);
+    const key = `${e.main.join(',')}|${e.sec.join(',')}|${view}|${crop}`;
+    let html = thumbCache.get(key);
+    if (!html) { html = `<div class="thumb">${bodyFigure(exerciseFills(e), { view, crop })}</div>`; thumbCache.set(key, html); }
+    return html;
 }
 
 // Dégradé d'intensité (0 → 1) pour la carte de chaleur

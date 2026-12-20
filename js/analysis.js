@@ -24,8 +24,10 @@ const tonnage = logs => logs.reduce((s, l) => s + l.entries.reduce((a, e) => a +
 
 function viewStats() {
     const sets = data.logs.reduce((s, l) => s + l.done, 0);
-    const recs = allExercises().filter(e => e.type === 'force').map(e => ({ e, kg: Math.max(0, ...exerciseSessions(e.id).map(s => Math.max(...s.sets.map(x => toNum(x.weight))))) }))
-        .filter(r => r.kg > 0).sort((a, b) => b.kg - a.kg).slice(0, 6);
+    const recs = allExercises().filter(e => e.type === 'force').map(e => {
+        const ss = exerciseSessions(e.id);
+        return { e, kg: Math.max(0, ...ss.map(s => Math.max(...s.sets.map(x => toNum(x.weight))))), rm: Math.max(0, ...ss.map(s => best1RM(s.sets))) };
+    }).filter(r => r.kg > 0).sort((a, b) => b.rm - a.rm || b.kg - a.kg).slice(0, 6);
     return `<div class="stats">
         <div class="stat"><b>${data.logs.length}</b><span class="muted">séances</span></div>
         <div class="stat"><b>${sets}</b><span class="muted">séries faites</span></div>
@@ -33,7 +35,7 @@ function viewStats() {
         <div class="stat"><b>${data.logs.length ? Math.round(data.logs.reduce((s, l) => s + logPct(l), 0) / data.logs.length) : 0}%</b><span class="muted">réussite moyenne</span></div></div>
         <div class="section">Séances par semaine (depuis le lundi indiqué)</div>${barChart(weeklySeries(l => l.length), 'var(--primary)')}
         <div class="section">Volume par semaine (kg)</div>${barChart(weeklySeries(l => Math.round(tonnage(l))), 'var(--accent)')}
-        <div class="section">Records</div>${recs.length ? recs.map(r => `<div class="card" data-act="exercise" data-id="${r.e.id}">${exerciseThumb(r.e)}<div class="grow"><div class="name">${esc(r.e.name)}</div></div><b>${r.kg} kg</b></div>`).join('') : '<div class="empty">Tes records apparaîtront ici.</div>'}` + viewBackup();
+        <div class="section">Records <span class="muted">· 1RM estimé (Epley)</span></div>${recs.length ? recs.map(r => `<div class="card" data-act="exercise" data-id="${r.e.id}">${exerciseThumb(r.e)}<div class="grow"><div class="name">${esc(r.e.name)}</div><div class="muted">Charge max : ${r.kg} kg</div></div><b>${r.rm} kg</b></div>`).join('') : '<div class="empty">Tes records apparaîtront ici.</div>'}`;
 }
 
 function zoneScores() {
@@ -80,7 +82,7 @@ function viewMeasures() {
         <div class="row" style="margin-bottom:10px"><select class="input" id="mType">${MEASURE_TYPES.map(t => `<option ${t === measureType ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <input class="input" id="mInput" type="text" inputmode="decimal" placeholder="cm"><button class="btn small" data-act="addMeasure">OK</button></div>
         ${MEASURE_TYPES.map(t => { const [l, p] = latest(t); return `<div class="card static"><div class="grow"><div class="name">${t}</div><div class="muted">${l ? fmtDate(l.date) : 'Aucune mesure'}</div></div>
-            <b>${l ? l.value + ' cm' : '—'}</b>${l && p ? `<span class="pct ${l.value <= p.value ? 'ok' : ''}">${l.value - p.value > 0 ? '+' : ''}${r1(l.value - p.value)}</span>` : ''}</div>`; }).join('')}`;
+            <b>${l ? l.value + ' cm' : '—'}</b>${l && p ? `<span class="pct ${measureImproved(t, l.value - p.value) ? 'ok' : ''}">${l.value - p.value > 0 ? '+' : ''}${r1(l.value - p.value)}</span>` : ''}</div>`; }).join('')}`;
 }
 function addWeight() {
     const v = parseFloat(String($('wInput').value).replace(',', '.'));
@@ -106,10 +108,11 @@ function viewSettings() {
         <div class="sc">${REST_CHOICES.map(v => `<button class="sch blue ${st.rest === v ? 'on' : ''}" data-act="setRest" data-v="${v}">${v ? v + ' s' : 'Désactivé'}</button>`).join('')}</div>
         <div class="sc" style="margin-top:10px"><button class="sch green ${st.sound ? 'on' : ''}" data-act="toggleSet" data-k="sound">🔔 Sons : ${st.sound ? 'oui' : 'non'}</button>
         <button class="sch green ${st.vibrate ? 'on' : ''}" data-act="toggleSet" data-k="vibrate">📳 Vibration : ${st.vibrate ? 'oui' : 'non'}</button></div>
-        <p class="muted" style="margin-top:6px">La vibration n’est pas disponible sur iPhone (les sons le sont).</p>
+        <p class="muted" style="margin-top:6px">La vibration n’est pas disponible sur iPhone (les sons le sont). Écran verrouillé ou appli en arrière-plan, iOS suspend les minuteurs : le bip de fin de repos peut ne pas sonner (le décompte est rattrapé au retour dans l’appli).</p>
         <div class="section">Version</div>
         <p class="muted">MuscuPro ${APP_VERSION} · ${allExercises().length} exercices</p>
         <button class="btn outline small" data-act="forceUpdate">🔄 Forcer la mise à jour</button>
+        ${viewBackup()}
         <p class="notice">⚠️ Échauffe-toi avant chaque séance, choisis des charges que tu maîtrises et arrête-toi en cas de douleur. Ces repères sont indicatifs et ne remplacent pas l’avis d’un coach ou d’un médecin.</p>`;
 }
 function viewBackup() {
@@ -155,8 +158,8 @@ function importData() {
                 if (!isObj(raw) || !Array.isArray(raw.logs)) { toast('❌ Fichier invalide'); return; }
                 if (toNum(raw.version, 1) > DATA_VERSION) { toast('❌ Fichier créé par une version plus récente'); return; }
                 const next = sanitize(raw);   // validation complète avant d'écrire quoi que ce soit
-                if (!confirm(`Remplacer tes données actuelles par celles du fichier (${next.logs.length} séance(s) enregistrée(s), ${next.sessions.length} séance(s) perso) ?`)) { setCustomExercises(data.customEx); return; }
-                data = next; saveData(); workout = null; saveDraft(); setTab('train'); toast('📥 Données importées');
+                if (!confirm(`Remplacer tes données actuelles par celles du fichier (${next.logs.length} séance(s) enregistrée(s), ${next.sessions.length} séance(s) perso) ?`)) { return; }
+                applyData(next); saveData(); workout = null; saveDraft(); stopRest(false); setTab('train'); toast('📥 Données importées');
             } catch (err) { toast('❌ Erreur à l’import'); }
         };
         r.readAsText(f);
@@ -165,6 +168,6 @@ function importData() {
 }
 function resetAll() {
     if (!confirm('Effacer tout : historique, mesures, séances et exercices personnels ?')) return;
-    data = freshData(); setCustomExercises([]);
+    applyData(freshData());
     workout = null; saveDraft(); stopRest(false); saveData(); setTab('train'); toast('🗑️ Données effacées');
 }

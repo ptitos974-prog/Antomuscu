@@ -109,9 +109,10 @@ function viewExercise(e) {
     const reps = last7.map(s => Math.max(...s.sets.map(x => toNum(x.reps))));
     const all = sessions.map(s => Math.max(...s.sets.map(x => toNum(x.weight))));
     const rec = all.length ? Math.max(...all) : 0;
+    const rm = Math.max(0, ...sessions.map(s => best1RM(s.sets)));
     const dTotal = all.length > 1 ? r1(all[all.length - 1] - all[0]) : 0;
     const dLast = all.length > 1 ? r1(all[all.length - 1] - all[all.length - 2]) : 0;
-    return tabs + title + `<div class="recline"><span>Record : <b>${rec} kg</b></span><span>${dTotal >= 0 ? '+' : ''}${dTotal} kg</span><span class="delta">${dLast >= 0 ? '+' : ''}${dLast} kg ${dLast >= 0 ? '↑' : '↓'}</span></div>
+    return tabs + title + `<div class="recline"><span>Record : <b>${rec} kg</b>${rm ? ` · 1RM est. <b>${rm} kg</b>` : ''}</span><span>${dTotal >= 0 ? '+' : ''}${dTotal} kg</span><span class="delta">${dLast >= 0 ? '+' : ''}${dLast} kg ${dLast >= 0 ? '↑' : '↓'}</span></div>
         <div class="legend"><span style="color:#E8A03A">● kg</span><span style="color:#5D7499">● reps</span></div>` +
         lineChart([{ values: kg, color: '#E8A03A' }, { values: reps, color: '#5D7499' }], labels);
 }

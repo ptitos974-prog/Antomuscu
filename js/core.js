@@ -6,7 +6,7 @@
    le bouton ‹ revient à l'écran précédent.
    ========================================================================== */
 
-const APP_VERSION = 'v13';
+const APP_VERSION = 'v15';
 const DATA_VERSION = 4;   // format des données sauvegardées / exportées
 const STORAGE_KEY = 'muscuProV2';
 const DRAFT_KEY = 'muscuProDraftV2';
@@ -24,6 +24,8 @@ const fmtShort = k => k.slice(8, 10) + '.' + k.slice(5, 7);
 const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const DAYS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
 const MEASURE_TYPES = ['Poitrine', 'Taille', 'Hanches', 'Bras', 'Cuisse'];
+const MEASURE_LOWER_IS_BETTER = ['Taille', 'Hanches'];   // les autres (muscles) : une hausse est positive
+const measureImproved = (type, diff) => (MEASURE_LOWER_IS_BETTER.includes(type) ? diff <= 0 : diff >= 0);
 
 function toast(msg) {
     const t = $('toast');
@@ -86,12 +88,19 @@ function cleanLog(l) {
 }
 
 // Transforme n'importe quel objet (stockage local ou fichier importé) en données saines.
-// Attention : met aussi à jour la liste des exercices personnalisés (nécessaire pour valider les séances).
+// Fonction pure : les exercices personnalisés du fichier ne sont visibles que pendant la validation,
+// puis l'état précédent est restauré. Pour adopter le résultat, utiliser applyData().
 function sanitize(raw) {
     const out = freshData();
-    if (!isObj(raw)) { setCustomExercises([]); return out; }
-    out.customEx = (Array.isArray(raw.customEx) ? raw.customEx : []).map(cleanEx).filter(Boolean);
-    setCustomExercises(out.customEx);
+    if (!isObj(raw)) return out;
+    const previous = CUSTOM_EXERCISES;
+    try {
+        out.customEx = (Array.isArray(raw.customEx) ? raw.customEx : []).map(cleanEx).filter(Boolean);
+        setCustomExercises(out.customEx);   // nécessaire pour valider les séances qui les utilisent
+        return fillData(out, raw);
+    } finally { setCustomExercises(previous); }
+}
+function fillData(out, raw) {
     out.logs = (Array.isArray(raw.logs) ? raw.logs : []).map(cleanLog).filter(Boolean);
     const seen = new Set();   // chaque séance a un identifiant unique (nécessaire pour la supprimer)
     out.logs.forEach((l, i) => { if (!l.id || seen.has(l.id)) l.id = 'l' + Date.now().toString(36) + i; seen.add(l.id); });
@@ -110,9 +119,11 @@ function sanitize(raw) {
     out.settings = { rest: clamp(st.rest, 0, 600, d0.rest), sound: st.sound !== false, vibrate: st.vibrate !== false };
     return out;
 }
+// Adopte des données validées (et leurs exercices personnalisés) comme données courantes.
+function applyData(next) { data = next; setCustomExercises(next.customEx); }
 function loadData() {
-    try { data = sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
-    catch (e) { data = freshData(); setCustomExercises([]); }   // données illisibles : on repart de zéro
+    try { applyData(sanitize(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'))); }
+    catch (e) { applyData(freshData()); }   // données illisibles : on repart de zéro
 }
 function saveData() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
@@ -133,13 +144,18 @@ let builder = null;     // séance en cours de création / modification
 let pick = { q: '', group: 'Tous', sel: [] };
 let exf = null;         // formulaire d'exercice personnalisé
 let modal = null;
+let modalReturn = null;   // aperçu de séance à rouvrir quand on revient d'une fiche exercice
 let rest = null;        // minuteur de repos
 let playLog = false;    // mode guidé : saisie du résultat de la série
 const restFor = id => (workout && workout.rests && workout.rests[id] !== undefined ? workout.rests[id] : data.settings.rest);
 
-function setTab(t, keepSub) { if (t === 'train' && !keepSub) ui.trainTab = 'dash'; if (t === 'exercises') ui.q = ''; tab = t; stack = [{ screen: ROOTS[t] }]; render(); }
+function setTab(t, keepSub) { modalReturn = null; if (t === 'train' && !keepSub) ui.trainTab = 'dash'; if (t === 'exercises') ui.q = ''; tab = t; stack = [{ screen: ROOTS[t] }]; render(); }
 function go(screen, params = {}) { stack.push({ screen, params }); render(); }
-function back() { if (stack.length > 1) stack.pop(); render(); }
+function back() {
+    if (stack.length > 1) stack.pop();
+    render();
+    if (modalReturn && current().screen !== 'exercise') { const m = modalReturn; modalReturn = null; openModal(m); }   // retour de la fiche : on retrouve l'aperçu
+}
 const current = () => stack[stack.length - 1];
 
 // ---------- Contexte d'un jour d'entraînement ----------
@@ -170,6 +186,9 @@ function suggestKg(exId, baseKg, reps) {
     if (b && !b.ok && b.w >= a.w) return { kg: Math.max(0, Math.round(a.w * 0.9 * 2) / 2), up: false, down: true };
     return { kg: a.w, up: false };
 }
+// 1RM estimé (formule d'Epley) : charge × (1 + reps / 30). Une seule répétition = la charge elle-même.
+const est1RM = (w, r) => { w = toNum(w); r = toNum(r); return w > 0 && r > 0 ? r1(r === 1 ? w : w * (1 + r / 30)) : 0; };
+const best1RM = sets => Math.max(0, ...sets.map(x => est1RM(x.weight, x.reps)));
 const withProgress = items => items.map(it => (it.min ? it : { ...it, ...suggestKg(it.id, it.kg, it.reps) }));
 
 function dayContext(p) {
@@ -291,4 +310,5 @@ function render(keep) {
     view.scrollTop = st;
     if (screen === 'picker' && pick.scroll) { view.scrollTop = pick.scroll; pick.scroll = 0; }   // retour d'une fiche : on retrouve sa place
     if (screen === 'workout') updateWorkoutProgress();
+    if (window.__pendingReload && !workout && !rest) location.reload();   // mise à jour reçue pendant une séance : appliquée à la fin
 }

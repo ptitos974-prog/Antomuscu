@@ -122,6 +122,7 @@ document.addEventListener('click', e => {
         case 'openPlan': openModal({ type: 'pick', date: d.date || dayKey(), lvl: Number(ui.progLevel) || 0 }); break;
         case 'planDay': { const src = srcFrom(d); openModal({ type: 'plan', src, name: srcName(src), date: dayKey() }); break; }
         case 'planPreview': { const o = planOptions(modal.lvl || 0)[Number(d.i)]; if (o) openModal({ type: 'planview', date: ($('mdate') || {}).value || modal.date, lvl: modal.lvl || 0, src: o.src, name: o.name }); break; }
+        case 'planEx': openExerciseFromModal(d.id); break;
         case 'planBack': openModal({ type: 'pick', date: ($('mdate') || {}).value || modal.date, lvl: modal.lvl || 0 }); break;
         case 'planViewOk': if (addPlanned(($('mdate') || {}).value || '', modal.src, modal.name)) closeModal(); break;
         case 'planCreate': {   // créer sa propre séance pour la date choisie
@@ -139,7 +140,7 @@ document.addEventListener('click', e => {
         case 'toTimer': go('timer'); break;
         case 'setRest': data.settings.rest = Number(d.v); saveData(); render(true); break;
         case 'toggleSet': data.settings[d.k] = !data.settings[d.k]; saveData(); render(true); if (d.k === 'sound' && data.settings.sound) { initAudio(); beep(880, 0.15); } break;
-        case 'restAdd': if (rest) { rest.end += Number(d.d) * 1000; if (Number(d.d) > 0) rest.total += Number(d.d); rest.shown = -1; restTick(); } break;
+        case 'restAdd': if (rest) { rest.end += Number(d.d) * 1000; if (Number(d.d) > 0) rest.total += Number(d.d); rest.shown = -1; saveRest(); restTick(); } break;
         case 'restStop': stopRest(false); break;
 
         // Historique et programmation d'une semaine
@@ -181,12 +182,19 @@ try {   // séance interrompue : proposée sur le tableau de bord
     const dr = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
     if (isObj(dr) && isObj(dr.day) && Array.isArray(dr.entries) && Array.isArray(dr.day.items) && dr.day.items.every(it => getExercise(it.id)) && dr.entries.every(x => isObj(x) && getExercise(x.exId))) workout = dr;
 } catch (e) { /* ignore */ }
+restoreRest();
 render();
+
+// Demande un stockage « persistant » : réduit le risque que Safari efface les données de l'appli.
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController && !window.__reloaded) { window.__reloaded = true; location.reload(); }
+        if (!hadController || window.__reloaded) return;
+        if (workout || rest) {   // pas de rechargement en pleine séance : appliqué à la fin (voir render)
+            window.__pendingReload = true; toast('🔄 Mise à jour prête : elle s’appliquera à la fin de la séance');
+        } else { window.__reloaded = true; location.reload(); }
     });
 }

@@ -25,9 +25,23 @@ function beep(freq = 880, dur = 0.14, delay = 0) {
 function buzz(p) { if (data.settings.vibrate && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* ignore */ } } }
 
 // ---------- Minuteur de repos (entre les séries) ----------
+const REST_KEY = 'muscuProRestV2';
+function saveRest() { try { rest ? localStorage.setItem(REST_KEY, JSON.stringify({ end: rest.end, total: rest.total })) : localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ } }
 function startRest(sec) {
     initAudio();
     rest = { end: Date.now() + sec * 1000, total: sec, shown: -1 };
+    saveRest(); mountRest();
+}
+// Reprend un repos en cours après un rechargement de la page (mise à jour, iOS qui purge l'onglet…).
+function restoreRest() {
+    try {
+        const r = JSON.parse(localStorage.getItem(REST_KEY) || 'null');
+        if (isObj(r) && Number.isFinite(r.end) && r.end > Date.now() && r.total > 0 && r.total <= 600 && workout) { rest = { end: r.end, total: r.total, shown: -1 }; mountRest(); return; }
+        localStorage.removeItem(REST_KEY);
+    } catch (e) { /* ignore */ }
+}
+function mountRest() {
+    const sec = Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
     const bar = $('restbar');
     bar.hidden = false;
     bar.innerHTML = `<div class="rbfill" id="rbfill"></div><div class="rbrow"><span>⏱ Repos</span><b id="rbtime">${clock(sec)}</b>
@@ -36,7 +50,7 @@ function startRest(sec) {
 }
 function stopRest(done) {
     const had = !!rest;
-    rest = null;
+    rest = null; saveRest();
     const bar = $('restbar'); if (bar) { bar.hidden = true; bar.innerHTML = ''; }
     if (done && had) { beep(1000, 0.5); beep(1000, 0.5, 0.6); buzz([300, 100, 300]); toast('💪 Repos terminé, on y retourne !'); }
 }
@@ -58,6 +72,7 @@ function viewTimer() {
     return `<iframe class="tabata" src="tabata.html" title="Minuteur : Tabata, rounds, chronomètre" allow="autoplay; fullscreen"></iframe>`;
 }
 setInterval(restTick, 200);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) restTick(); });   // iOS suspend les timers en arrière-plan : on rattrape au retour
 
 // ---------- Planning (fenêtres) ----------
 function addPlanned(date, src, name) {
@@ -108,7 +123,7 @@ function modalBody() {
             <div class="muted" style="margin-bottom:8px">${esc(c.label)} · ${c.day.items.length} exercice${c.day.items.length > 1 ? 's' : ''} · ~ ${fmtDuration(dayMinutes(c.day))}</div>
             <div class="sl" style="margin-top:0">Date</div>${dateField(modal.date)}
             <div class="row" style="margin-bottom:10px"><button class="btn outline" data-act="planBack">‹ RETOUR</button><button class="btn" data-act="planViewOk">PLANIFIER</button></div>
-            ${c.day.items.map(it => { const e = getExercise(it.id); return `<div class="card static">${exerciseThumb(e)}<div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${itemLabel(it)}${it.up ? ' <b class="up">↑ progression</b>' : it.down ? ' <b class="dn">↓ allègement</b>' : ''}</div></div></div>`; }).join('')}`;
+            ${c.day.items.map(it => { const e = getExercise(it.id); return `<div class="card" data-act="planEx" data-id="${esc(e.id)}">${exerciseThumb(e)}<div class="grow"><div class="name">${esc(e.name)}</div><div class="muted">${itemLabel(it)}${it.up ? ' <b class="up">↑ progression</b>' : it.down ? ' <b class="dn">↓ allègement</b>' : ''}</div></div><span class="arrow">›</span></div>`; }).join('')}`;
     }
     if (modal.type === 'pick') {
         const lvl = modal.lvl || 0, opts = planOptions(lvl);
@@ -124,5 +139,17 @@ function modalBody() {
     }
     return `<h3>Planifier : ${esc(modal.name)}</h3><div class="sl" style="margin-top:0">Date de la séance</div>${dateField(modal.date)}
         <div class="row"><button class="btn outline" data-act="closeModal">ANNULER</button><button class="btn" data-act="planConfirm">PLANIFIER</button></div>`;
+}
+// Depuis l'aperçu d'une séance : ouvre la fiche de l'exercice (comme en le touchant dans le plan du jour).
+// Le bouton ‹ de la fiche rouvre l'aperçu (voir back()), avec la date déjà choisie.
+function openExerciseFromModal(id) {
+    if (!modal || !getExercise(id)) return;
+    const dv = ($('mdate') || {}).value;
+    if (dv) modal.date = dv;
+    modalReturn = modal;
+    const el = $('modal'); if (el) el.remove();
+    modal = null;
+    ui.exTab = 'Infos';
+    go('exercise', { id });
 }
 function srcName(src) { const c = dayContext(src); return c ? c.day.name : 'Séance'; }

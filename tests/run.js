@@ -30,7 +30,7 @@ vm.createContext(sandbox);
 const source = FILES.map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8')).join('\n') + `
 ;({ suggestKg, loadStep, getDays, cleanItem, cleanEntry, cleanLog, sanitize, weekStart, weeklySeries, safeUrl, dayMinutes, fmtDuration, itemLabel,
     freshData, dayKey, PROGRAMS, programsForLevel, LEVELS, EXERCISES, getExercise, allExercises, ui, render, go, setTab, viewExercise, pickRows, newPick, setPick: v => { pick = v; }, getPick: () => pick, setBuilder: v => { builder = v; }, setStack: v => { stack = v; }, getFoot: () => curFoot, addExerciseToSession, startSessionWith, defaultItem,
-    planOptions,
+    planOptions, openExerciseFromModal, applyData, est1RM, best1RM, measureImproved, exerciseThumb, thumbCache,
     startWorkout, finishWorkout, abandonWorkout, openModal, modalBody, saveSession, cleanEx, openBuilder, getBuilder: () => builder, setModal: v => { modal = v; }, deleteLog, scheduleWeek, weekRange,     setData: v => { data = v; }, getData: () => data, getWorkout: () => workout, getStack: () => stack, setWorkout: v => { workout = v; } })`;
 const A = vm.runInContext(source, sandbox, { filename: 'muscupro-bundle.js' });
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -366,6 +366,85 @@ test('planifier : on visualise le contenu avant de choisir (aperçu de la séanc
     day.items.forEach(it => assert(html.includes(A.getExercise(it.id).name), 'exercice listé : ' + it.id));
     assert(html.includes('4 × 8') && html.includes('PLANIFIER') && html.includes('data-act="planBack"') && html.includes('id="mdate"'));
     assert.strictEqual(A.getData().planned.length, 0, 'rien n’est planifié tant qu’on n’a pas confirmé');
+});
+
+
+// ---------- corrections v14 ----------
+test('sanitize est pure : les exercices perso du fichier ne touchent pas l’état courant', () => {
+    A.applyData(A.freshData());
+    const before = A.allExercises().length;
+    const raw = { customEx: [{ id: 'xperso1', name: 'Mon exo', group: 'Poitrine', main: ['pecs'] }], sessions: [{ id: 's1', name: 'S', items: [{ id: 'xperso1', sets: 3, reps: 10, kg: 0 }] }] };
+    const next = A.sanitize(raw);
+    assert.strictEqual(next.customEx.length, 1);
+    assert.strictEqual(next.sessions[0].items.length, 1, 'la séance qui utilise l’exo perso est validée');
+    assert.strictEqual(A.allExercises().length, before, 'état courant inchangé tant qu’on n’adopte pas');
+    assert.strictEqual(A.getExercise('xperso1'), undefined);
+    A.applyData(next);
+    assert(A.getExercise('xperso1'), 'adopté après applyData');
+    A.applyData(A.freshData());
+    assert.strictEqual(A.getExercise('xperso1'), undefined);
+});
+test('mensurations : le sens « positif » dépend du type', () => {
+    assert.strictEqual(A.measureImproved('Taille', -2), true);
+    assert.strictEqual(A.measureImproved('Taille', 1), false);
+    assert.strictEqual(A.measureImproved('Bras', 1), true);
+    assert.strictEqual(A.measureImproved('Bras', -1), false);
+    assert.strictEqual(A.measureImproved('Poitrine', 0), true);
+});
+test('1RM estimé (Epley)', () => {
+    assert.strictEqual(A.est1RM(100, 1), 100);
+    assert.strictEqual(A.est1RM(100, 10), 133.3);
+    assert.strictEqual(A.est1RM(0, 10), 0);
+    assert.strictEqual(A.best1RM([{ weight: '80', reps: '8' }, { weight: '90', reps: '3' }]), 101.3, '80 × 8 > 90 × 3');
+});
+test('vignettes : le SVG est calculé une seule fois par combinaison muscles / vue / cadrage', () => {
+    const e = A.getExercise('dev-couche'), size = A.thumbCache.size;
+    const a = A.exerciseThumb(e), b = A.exerciseThumb(e);
+    assert.strictEqual(a, b);
+    assert(A.thumbCache.size <= size + 1);
+    assert(a.includes('<svg'));
+});
+test('analyse : records en 1RM estimé, sauvegarde regroupée avec les réglages', () => {
+    A.applyData(A.sanitize({ logs: [log('2026-05-01', set('dev-couche', 10, 60))] }));
+    A.ui.analysisTab = 'stats'; A.setTab('analysis');
+    assert(els.view.innerHTML.includes('1RM estimé') && els.view.innerHTML.includes('80 kg'), '60 × 10 → 80 kg');
+    assert(!els.view.innerHTML.includes('data-act="export"'), 'plus de sauvegarde sous Statistiques');
+    A.ui.trainTab = 'dash'; A.setTab('train');
+    assert(els.view.innerHTML.includes('data-act="export"') && els.view.innerHTML.includes('data-act="import"'), 'sauvegarde dans le tableau de bord');
+});
+test('version : index.html, sw.js et core.js concordent', () => {
+    const root = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const vs = new Set([...html.matchAll(/\?v=(\d+)/g)].map(m => m[1]));
+    assert.strictEqual(vs.size, 1, 'paramètres ?v= différents : ' + [...vs]);
+    const n = [...vs][0];
+    assert(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes(`'muscupro-v${n}'`), 'CACHE_VERSION');
+    assert(fs.readFileSync(path.join(jsDir, 'core.js'), 'utf8').includes(`APP_VERSION = 'v${n}'`), 'APP_VERSION');
+});
+test('PWA : viewport sans blocage du zoom, icône maskable déclarée et mise en cache', () => {
+    const root = path.join(__dirname, '..');
+    assert(!/maximum-scale|user-scalable=no/.test(fs.readFileSync(path.join(root, 'index.html'), 'utf8')));
+    const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+    const m = man.icons.find(i => i.purpose === 'maskable');
+    assert(m && fs.existsSync(path.join(root, m.src)));
+    assert(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes(`'${m.src}'`));
+    assert(man.icons.every(i => i.purpose !== 'any maskable'), 'purposes séparés');
+});
+
+test('planifier : toucher un exercice de l’aperçu ouvre sa fiche, ‹ rouvre l’aperçu', () => {
+    A.applyData(A.freshData()); A.setTab('train');
+    const date = A.dayKey(), opts = A.planOptions(0), i = opts.findIndex(o => o.src.pid === 'hautbas');
+    A.setModal({ type: 'planview', date, lvl: 0, src: opts[i].src, name: opts[i].name });
+    const html = A.modalBody();
+    const first = A.getDays('hautbas', 0)[0].items[0].id;
+    assert(html.includes(`data-act="planEx" data-id="${first}"`), 'chaque exercice de l’aperçu est cliquable');
+    A.openExerciseFromModal(first);
+    const top = A.getStack()[A.getStack().length - 1];
+    assert.strictEqual(top.screen, 'exercise');
+    assert.strictEqual(top.params.id, first);
+    assert(els.view.innerHTML.includes('Instruction'), 'fiche avec instructions');
+    assert(els.view.innerHTML.includes('VIDÉO'), 'et lien vidéo');
+    assert.strictEqual(A.getData().planned.length, 0, 'rien n’est planifié au passage');
 });
 
 // ---------- cohérence des actions ----------

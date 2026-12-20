@@ -1,10 +1,10 @@
 // Service worker : usage hors-ligne.
 // Change CACHE_VERSION à chaque publication pour que les appareils récupèrent la nouvelle version.
-const CACHE_VERSION = 'muscupro-v13';
+const CACHE_VERSION = 'muscupro-v15';
 const ASSETS = [
   './', 'index.html', 'tabata.html', 'css/style.css', 'js/data.js', 'js/body.js', 'js/core.js', 'js/train.js', 'js/library.js',
   'js/analysis.js', 'js/timers.js', 'js/app.js',
-  'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'
+  'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'
 ];
 
 self.addEventListener('install', event => {

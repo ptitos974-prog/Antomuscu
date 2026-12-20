@@ -1,3 +1,60 @@
+# MuscuPro
+
+PWA de musculation en JavaScript pur : aucun build, aucune dépendance. Les données restent sur l'appareil (localStorage).
+
+## Arborescence
+
+```
+index.html            page principale (charge les scripts dans l'ordre ci-dessous)
+tabata.html           minuteur Tabata / rounds / chronomètre, affiché dans un iframe
+sw.js                 service worker (hors-ligne) ; réseau d'abord, cache en secours
+manifest.webmanifest  manifeste PWA (icônes « any » et « maskable »)
+css/style.css
+js/                   scripts classiques qui partagent la portée globale
+tests/run.js          tests : node tests/run.js (aucune dépendance)
+tools/release.js      mise à jour du numéro de version
+```
+
+## Ordre de chargement des scripts
+
+L'ordre compte, car tous les fichiers partagent la portée globale (`const` / `let` / `function`) :
+
+1. `data.js` : exercices, programmes, `getDays`, `loadStep`-dépendances
+2. `body.js` : schémas musculaires SVG
+3. `core.js` : utilitaires, validation (`sanitize`), état, rendu
+4. `train.js`, `library.js`, `analysis.js`, `timers.js` : écrans et fonctions par domaine
+5. `app.js` : événements (délégation `data-act`) et démarrage
+
+Un `data-act="x"` utilisé dans le HTML généré doit avoir son `case 'x'` dans `app.js` (un test le vérifie).
+
+## Publier une version
+
+```
+node tools/release.js 15   # index.html (?v=), sw.js (CACHE_VERSION) et js/core.js (APP_VERSION)
+node tests/run.js          # vérifie aussi que les trois numéros concordent
+```
+
+Ajouter ensuite une entrée au journal ci-dessous, et tout déployer. Tout nouveau fichier à servir hors-ligne doit être ajouté à `ASSETS` dans `sw.js`.
+
+## Données
+
+`sanitize(raw)` est pure : elle valide n'importe quel objet (stockage ou import) sans modifier l'état. On adopte le résultat avec `applyData(next)`, qui met aussi à jour les exercices personnalisés.
+
+## v15
+- **Planifier** : dans l'aperçu d'une séance (calendrier), toucher un exercice ouvre sa fiche (schéma, vidéo, instructions) ; ‹ rouvre l'aperçu avec la date choisie.
+
+## v14
+- **Zoom** : `maximum-scale=1` retiré du viewport (le pincement redevient possible ; `touch-action: manipulation` empêche déjà le zoom au double-tap).
+- **Import** : `sanitize` n'a plus d'effet de bord ; annuler un import ne touche à rien. Nouveau `applyData`.
+- **Mise à jour pendant une séance** : le rechargement automatique est différé à la fin de la séance. Le minuteur de repos survit à un rechargement (il est sauvegardé) et se rattrape quand on revient dans l'appli.
+- **Mensurations** : le vert (« ok ») dépend du type : baisse pour taille et hanches, hausse pour poitrine, bras et cuisse.
+- **Records** : classés par 1RM estimé (formule d'Epley), charge max indiquée dessous ; 1RM estimé aussi dans l'onglet Progrès d'un exercice.
+- **Sauvegarde** (export / import / tout effacer) regroupée avec les réglages, sur le tableau de bord.
+- **Performance** : les vignettes SVG des exercices sont mises en cache par combinaison muscles / vue / cadrage.
+- **Stockage** : demande `navigator.storage.persist()` au démarrage.
+- **Réglages** : mention de la limite iOS sur les sons en arrière-plan.
+- **Icône maskable** dédiée (`icon-maskable-512.png`, marge de sécurité) déclarée dans le manifeste.
+- **Outils** : `tools/release.js` et 7 nouveaux tests (38 au total).
 
 ## v11 / v12 / v13
 - **Première page** : le « Programme de la semaine » est retiré (le calendrier reste). « Programmer ma semaine » depuis la fiche d'un programme place toujours les séances dans le calendrier.
