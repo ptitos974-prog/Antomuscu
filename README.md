@@ -40,6 +40,15 @@ Ajouter ensuite une entrée au journal ci-dessous, et tout déployer. Tout nouve
 
 `sanitize(raw)` est pure : elle valide n'importe quel objet (stockage ou import) sans modifier l'état. On adopte le résultat avec `applyData(next)`, qui met aussi à jour les exercices personnalisés.
 
+## v16
+- **Exercices** : +49 (198 au total) dans toutes les catégories (variantes élastique/TRX/kettlebell, haltères, poids du corps, cardio extérieur).
+- **Sauvegarde** : bandeau de rappel sur l'accueil (3 séances jamais sauvegardées, puis 5 nouvelles séances ou 30 jours) avec « Plus tard » (report 7 jours). Nouveaux réglages `lastExport`, `exportedLogs`, `backupSnooze`, remis à jour à l'export et à l'import.
+- **tabata.html** : zoom autorisé ; polices Google mises en cache par le service worker (cache d'abord, mise à jour en arrière-plan).
+- **sw.js** : une page d'erreur HTML n'est plus mise en cache pour une ressource non-navigation.
+- **Minuteur de repos** : l'intervalle n'est créé qu'à la demande et arrêté ensuite.
+- **CSS** : règles dupliquées fusionnées.
+- **Tests** : 42 ; contrôle d'intégrité de tous les exercices (au lieu d'un nombre figé), rappel de sauvegarde, tabata et service worker.
+
 ## v15
 - **Planifier** : dans l'aperçu d'une séance (calendrier), toucher un exercice ouvre sa fiche (schéma, vidéo, instructions) ; ‹ rouvre l'aperçu avec la date choisie.
 

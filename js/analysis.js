@@ -115,11 +115,40 @@ function viewSettings() {
         ${viewBackup()}
         <p class="notice">⚠️ Échauffe-toi avant chaque séance, choisis des charges que tu maîtrises et arrête-toi en cas de douleur. Ces repères sont indicatifs et ne remplacent pas l’avis d’un coach ou d’un médecin.</p>`;
 }
+// ---------- Rappel de sauvegarde ----------
+// Les données ne vivent que sur l'appareil : on propose un export après 5 nouvelles séances, ou 30 jours, ou 3 séances sans aucune sauvegarde.
+const BACKUP_EVERY_LOGS = 5, BACKUP_EVERY_DAYS = 30, BACKUP_SNOOZE_DAYS = 7;
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+const addDays = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d); };
+function backupStatus(d = data, today = dayKey()) {
+    const st = d.settings, last = st.lastExport || '';
+    const newLogs = Math.max(0, d.logs.length - (last ? st.exportedLogs : 0));
+    const days = last ? daysBetween(last, today) : null;
+    const snoozed = !!st.backupSnooze && st.backupSnooze > today;
+    const due = !snoozed && newLogs > 0 && (last ? (newLogs >= BACKUP_EVERY_LOGS || days >= BACKUP_EVERY_DAYS) : newLogs >= 3);
+    return { due, newLogs, days, last };
+}
+function backupBanner() {
+    const b = backupStatus();
+    if (!b.due) return '';
+    const plural = `${b.newLogs} séance${b.newLogs > 1 ? 's' : ''}`;
+    const why = b.last ? `${plural} depuis la dernière sauvegarde (${fmtDate(b.last)})` : `${plural} enregistrée${b.newLogs > 1 ? 's' : ''}, aucune sauvegarde`;
+    return `<div class="fbanner"><span>💾 Pense à sauvegarder tes données : ${why}.</span><span><button data-act="export">Exporter</button> <button class="later" data-act="backupLater">Plus tard</button></span></div>`;
+}
+function markExported() {
+    data.settings.lastExport = dayKey(); data.settings.exportedLogs = data.logs.length; data.settings.backupSnooze = '';
+    saveData(); render(true);
+}
+function snoozeBackup() {
+    data.settings.backupSnooze = addDays(dayKey(), BACKUP_SNOOZE_DAYS);
+    saveData(); render(true); toast(`Rappel repoussé de ${BACKUP_SNOOZE_DAYS} jours`);
+}
 function viewBackup() {
     let kb = 0;
     try { kb = Math.round((localStorage.getItem(STORAGE_KEY) || '').length / 1024); } catch (e) { /* ignore */ }
     return `<div class="section">Sauvegarde</div>
         <p class="muted">Tes données sont enregistrées uniquement sur cet appareil. Exporte-les de temps en temps pour ne rien perdre (changement de téléphone, effacement des données de Safari).</p>
+        <p class="muted">Dernière sauvegarde : <b>${data.settings.lastExport ? fmtDate(data.settings.lastExport) : 'jamais'}</b>${data.settings.lastExport && data.logs.length > data.settings.exportedLogs ? ` · ${data.logs.length - data.settings.exportedLogs} nouvelle(s) séance(s) depuis` : ''}</p>
         <p class="muted">Taille actuelle : ${kb} Ko${kb > 3500 ? ' ⚠️ proche de la limite du navigateur : exporte puis allège tes données.' : ''}</p>
         <div class="row" style="margin-top:8px"><button class="btn outline" data-act="export">📤 Exporter</button><button class="btn outline" data-act="import">📥 Importer</button></div>
         <button class="link" style="margin-top:10px;color:var(--danger)" data-act="reset">Tout effacer</button>`;
@@ -138,12 +167,12 @@ function exportData() {
     (async () => {
         try {
             const file = new File([json], name, { type: 'application/json' });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'MuscuPro' }); return; }
+            if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'MuscuPro' }); markExported(); return; }
         } catch (e) { if (e && e.name === 'AbortError') return; }
         try {
             const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
             const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000); toast('📤 Données exportées');
+            setTimeout(() => URL.revokeObjectURL(url), 1000); toast('📤 Données exportées'); markExported();
         } catch (e) { toast('❌ Export impossible'); }
     })();
 }
@@ -159,6 +188,7 @@ function importData() {
                 if (toNum(raw.version, 1) > DATA_VERSION) { toast('❌ Fichier créé par une version plus récente'); return; }
                 const next = sanitize(raw);   // validation complète avant d'écrire quoi que ce soit
                 if (!confirm(`Remplacer tes données actuelles par celles du fichier (${next.logs.length} séance(s) enregistrée(s), ${next.sessions.length} séance(s) perso) ?`)) { return; }
+                next.settings.lastExport = dayKey(); next.settings.exportedLogs = next.logs.length; next.settings.backupSnooze = '';
                 applyData(next); saveData(); workout = null; saveDraft(); stopRest(false); setTab('train'); toast('📥 Données importées');
             } catch (err) { toast('❌ Erreur à l’import'); }
         };

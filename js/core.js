@@ -6,7 +6,7 @@
    le bouton ‹ revient à l'écran précédent.
    ========================================================================== */
 
-const APP_VERSION = 'v15';
+const APP_VERSION = 'v16';
 const DATA_VERSION = 4;   // format des données sauvegardées / exportées
 const STORAGE_KEY = 'muscuProV2';
 const DRAFT_KEY = 'muscuProDraftV2';
@@ -39,7 +39,7 @@ function toast(msg) {
 const ZONES = Object.keys(ZONE_LABEL);
 const GROUP_NAMES = GROUPS.map(g => g.name);
 const REST_CHOICES = [0, 30, 45, 60, 90, 120, 180];
-const defaultSettings = () => ({ rest: 60, sound: true, vibrate: true });
+const defaultSettings = () => ({ rest: 60, sound: true, vibrate: true, lastExport: '', exportedLogs: 0, backupSnooze: '' });
 const freshData = () => ({ logs: [], weights: [], measures: [], favorites: [], customEx: [], sessions: [], planned: [], videos: {}, settings: defaultSettings() });
 let data = freshData();
 
@@ -116,7 +116,9 @@ function fillData(out, raw) {
         .map(p => ({ id: p.id, date: p.date, src: p.src.mine ? { mine: p.src.mine } : { pid: p.src.pid, lvl: Number(p.src.lvl), idx: Number(p.src.idx) }, name: String(p.name || '').slice(0, 60) }));
     if (isObj(raw.videos)) Object.entries(raw.videos).forEach(([id, u]) => { const sUrl = safeUrl(u); if (sUrl && getExercise(id)) out.videos[id] = sUrl; });
     const st = isObj(raw.settings) ? raw.settings : {}, d0 = defaultSettings();
-    out.settings = { rest: clamp(st.rest, 0, 600, d0.rest), sound: st.sound !== false, vibrate: st.vibrate !== false };
+    const okDate = v => (typeof v === 'string' && DATE_RE.test(v) ? v : '');
+    out.settings = { rest: clamp(st.rest, 0, 600, d0.rest), sound: st.sound !== false, vibrate: st.vibrate !== false,
+        lastExport: okDate(st.lastExport), exportedLogs: clamp(st.exportedLogs, 0, 1000000, 0), backupSnooze: okDate(st.backupSnooze) };
     return out;
 }
 // Adopte des données validées (et leurs exercices personnalisés) comme données courantes.

@@ -26,6 +26,7 @@ function buzz(p) { if (data.settings.vibrate && navigator.vibrate) { try { navig
 
 // ---------- Minuteur de repos (entre les séries) ----------
 const REST_KEY = 'muscuProRestV2';
+let restTimer = null;   // l'intervalle de rafraîchissement n'existe que pendant un repos
 function saveRest() { try { rest ? localStorage.setItem(REST_KEY, JSON.stringify({ end: rest.end, total: rest.total })) : localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ } }
 function startRest(sec) {
     initAudio();
@@ -43,6 +44,7 @@ function restoreRest() {
 function mountRest() {
     const sec = Math.max(0, Math.ceil((rest.end - Date.now()) / 1000));
     const bar = $('restbar');
+    if (!restTimer) restTimer = setInterval(restTick, 200);
     bar.hidden = false;
     bar.innerHTML = `<div class="rbfill" id="rbfill"></div><div class="rbrow"><span>⏱ Repos</span><b id="rbtime">${clock(sec)}</b>
         <button data-act="restAdd" data-d="-15">−15</button><button data-act="restAdd" data-d="15">+15</button><button data-act="restStop">Passer</button></div>`;
@@ -51,6 +53,7 @@ function mountRest() {
 function stopRest(done) {
     const had = !!rest;
     rest = null; saveRest();
+    if (restTimer) { clearInterval(restTimer); restTimer = null; }
     const bar = $('restbar'); if (bar) { bar.hidden = true; bar.innerHTML = ''; }
     if (done && had) { beep(1000, 0.5); beep(1000, 0.5, 0.6); buzz([300, 100, 300]); toast('💪 Repos terminé, on y retourne !'); }
 }
@@ -71,7 +74,6 @@ function restTick() {
 function viewTimer() {
     return `<iframe class="tabata" src="tabata.html" title="Minuteur : Tabata, rounds, chronomètre" allow="autoplay; fullscreen"></iframe>`;
 }
-setInterval(restTick, 200);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) restTick(); });   // iOS suspend les timers en arrière-plan : on rattrape au retour
 
 // ---------- Planning (fenêtres) ----------

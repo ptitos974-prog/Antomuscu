@@ -66,6 +66,12 @@ const EXERCISES = [
     E('pompes-inclinees', 'Pompes mains surélevées', 'Poitrine', 'Maison', 'Sans équipement', 'pecs', 'triceps delts', 'Mains sur un banc ou une table solide.|Descendez la poitrine vers le support.|Poussez pour remonter, corps gainé.'),
     E('pompes-declinees', 'Pompes pieds surélevés', 'Poitrine', 'Maison', 'Sans équipement', 'pecs', 'delts triceps', 'Pieds sur un banc, mains au sol.|Descendez en gardant le corps droit.|Poussez sans cambrer.'),
     E('dips-pecs', 'Dips penchés (pectoraux)', 'Poitrine', 'Salle', 'Machine', 'pecs', 'triceps delts', 'Mains sur les barres, buste penché vers l’avant.|Descendez jusqu’à ce que les coudes soient à 90°.|Poussez pour remonter.'),
+    E('dev-decline-halteres', 'Développé décliné aux haltères', 'Poitrine', 'Salle', 'Haltères', 'pecs', 'triceps delts', 'Allongé sur un banc décliné, haltères au-dessus du bas de la poitrine.|Descendez les haltères sur les côtés en contrôlant.|Poussez en rapprochant les haltères sans les cogner.'),
+    E('ecarte-incline', 'Écarté incliné aux haltères', 'Poitrine', 'Salle', 'Haltères', 'pecs', 'delts', 'Banc incliné à 30°, haltères au-dessus de la poitrine, coudes légèrement fléchis.|Ouvrez les bras en arc de cercle jusqu’à sentir l’étirement.|Remontez en serrant le haut des pectoraux.'),
+    E('svend-press', 'Svend press', 'Poitrine', 'Maison', 'Haltères', 'pecs', 'delts', 'Debout, un disque ou deux haltères serrés l’un contre l’autre devant la poitrine.|Poussez devant vous en comprimant fort les mains.|Revenez lentement sans relâcher la pression.'),
+    E('dev-elastique', 'Développé pectoraux à l’élastique', 'Poitrine', 'Maison', 'Élastique', 'pecs', 'delts triceps', 'Élastique passé dans le dos, poignées à hauteur de poitrine.|Poussez les mains devant vous jusqu’à tendre les bras.|Revenez lentement en gardant la tension.'),
+    E('pompes-archer', 'Pompes archer', 'Poitrine', 'Maison', 'Sans équipement', 'pecs', 'triceps delts abs', 'Mains très écartées, corps gainé.|Descendez en fléchissant un bras, l’autre reste tendu sur le côté.|Poussez pour remonter puis alternez.'),
+    E('pompes-trx', 'Pompes au TRX', 'Poitrine', 'Maison', 'TRX', 'pecs', 'triceps delts abs', 'Mains dans les poignées, corps incliné et gainé.|Descendez la poitrine entre les poignées.|Poussez pour remonter sans cambrer.'),
 
     // ---------------- Dos ----------------
     E('tirage-vertical', 'Tirage vertical prise serrée', 'Dos', 'Salle', 'Poulie', 'lats', 'biceps traps', 'Asseyez-vous et bloquez les cuisses sous les coussins.|Tirez la barre vers le haut de la poitrine.|Serrez les omoplates puis remontez lentement.'),
@@ -88,6 +94,13 @@ const EXERCISES = [
     E('superman', 'Superman au sol', 'Dos', 'Maison', 'Sans équipement', 'lowback', 'glutes', 'Allongé sur le ventre, bras tendus devant.|Décollez bras et jambes en même temps.|Tenez 1 seconde puis relâchez.'),
     E('rowing-trx', 'Rowing au TRX', 'Dos', 'Maison', 'TRX', 'lats traps', 'biceps', 'Saisissez les poignées, corps incliné vers l’arrière.|Tirez la poitrine vers les mains.|Redescendez bras tendus.'),
     E('rowing-elastique', 'Tirage horizontal à l’élastique', 'Dos', 'Maison', 'Élastique', 'lats traps', 'biceps', 'Assis, élastique autour des pieds.|Tirez les mains vers le ventre, omoplates serrées.|Revenez lentement.'),
+    E('tirage-vertical-neutre', 'Tirage vertical prise neutre', 'Dos', 'Salle', 'Poulie', 'lats', 'biceps traps', 'Asseyez-vous, cuisses calées, poignée à prise neutre.|Tirez les coudes vers les côtés du buste.|Remontez bras tendus en contrôlant.'),
+    E('tirage-un-bras-poulie', 'Tirage un bras à la poulie', 'Dos', 'Salle', 'Poulie', 'lats', 'biceps traps', 'Face à la poulie haute, une main sur la poignée.|Tirez le coude vers la hanche sans tourner le buste.|Remontez lentement.'),
+    E('rowing-pendlay', 'Rowing Pendlay', 'Dos', 'Salle', 'Barre', 'lats traps', 'lowback biceps', 'Buste parallèle au sol, dos plat, barre posée au sol.|Tirez la barre vers le bas de la poitrine de façon explosive.|Reposez la barre au sol entre chaque répétition.'),
+    E('rowing-halteres-banc', 'Rowing haltères buste appuyé', 'Dos', 'Salle', 'Haltères', 'lats traps', 'biceps', 'Allongé sur le ventre sur un banc incliné, haltères pendants.|Tirez les coudes vers l’arrière en serrant les omoplates.|Redescendez bras tendus.'),
+    E('rack-pull', 'Rack pull', 'Dos', 'Salle', 'Barre', 'lowback traps', 'glutes hamstrings forearms', 'Barre posée sur les supports à hauteur de genoux, dos plat.|Redressez-vous en poussant les hanches vers l’avant.|Redescendez la barre sous contrôle.'),
+    E('tractions-australiennes', 'Tractions australiennes', 'Dos', 'Maison', 'Sans équipement', 'lats traps', 'biceps abs', 'Allongé sous une barre basse ou une table solide, mains en haut.|Corps aligné, tirez la poitrine vers la barre.|Redescendez bras tendus.'),
+    E('bird-dog', 'Bird dog', 'Dos', 'Maison', 'Sans équipement', 'lowback', 'glutes abs', 'À quatre pattes, dos plat.|Tendez un bras et la jambe opposée à l’horizontale.|Revenez en contrôlant puis alternez.'),
 
     // ---------------- Épaules ----------------
     E('dev-militaire', 'Développé épaules aux haltères', 'Épaules', 'Maison', 'Haltères', 'delts', 'triceps', 'Assis ou debout, haltères à hauteur des oreilles.|Poussez au-dessus de la tête.|Redescendez sous contrôle.'),
@@ -105,6 +118,11 @@ const EXERCISES = [
     E('tirage-menton', 'Tirage menton à la barre', 'Épaules', 'Salle', 'Barre', 'delts traps', 'biceps', 'Barre devant les cuisses, prise un peu plus étroite que les épaules.|Montez la barre le long du corps jusqu’au menton, coudes hauts.|Redescendez lentement.'),
     E('pompes-pike', 'Pompes pike (épaules)', 'Épaules', 'Maison', 'Sans équipement', 'delts', 'triceps', 'Hanches hautes, en V inversé.|Fléchissez les coudes pour approcher la tête du sol.|Poussez pour remonter.'),
     E('rotation-externe', 'Rotations externes à l’élastique', 'Épaules', 'Maison', 'Élastique', 'delts', '', 'Coude collé au corps, élastique en main.|Écartez l’avant-bras vers l’extérieur.|Revenez lentement.'),
+    E('elev-lat-elastique', 'Élévations latérales à l’élastique', 'Épaules', 'Maison', 'Élastique', 'delts', '', 'Debout sur l’élastique, mains le long du corps.|Montez les bras sur les côtés jusqu’à l’horizontale.|Redescendez lentement.'),
+    E('oiseau-poulie', 'Oiseau aux poulies', 'Épaules', 'Salle', 'Poulie', 'delts', 'traps', 'Poulies hautes croisées, une poignée dans chaque main.|Écartez les bras vers l’arrière, coudes légèrement fléchis.|Revenez sous contrôle.'),
+    E('dev-kettlebell', 'Développé épaules au kettlebell', 'Épaules', 'Maison', 'Kettlebell', 'delts', 'triceps abs', 'Kettlebell au niveau de l’épaule, ventre gainé.|Poussez au-dessus de la tête, bras près de l’oreille.|Redescendez en contrôlant.'),
+    E('landmine-press', 'Landmine press', 'Épaules', 'Salle', 'Barre', 'delts', 'pecs triceps', 'Une extrémité de la barre calée dans un coin, l’autre à l’épaule.|Poussez vers l’avant et le haut jusqu’à tendre le bras.|Revenez lentement.'),
+    E('y-raise', 'Élévations en Y', 'Épaules', 'Maison', 'Haltères', 'delts traps', '', 'Buste penché, haltères légers sous la poitrine.|Montez les bras en Y, pouces vers le haut.|Redescendez lentement.'),
 
     // ---------------- Bras ----------------
     E('curl', 'Curl biceps aux haltères', 'Bras', 'Maison', 'Haltères', 'biceps', 'forearms', 'Debout, coudes collés au corps.|Fléchissez les avant-bras en tournant les paumes vers le haut.|Redescendez sans balancer le buste.'),
@@ -132,6 +150,12 @@ const EXERCISES = [
     E('kickback-triceps', 'Kickback triceps', 'Bras', 'Maison', 'Haltères', 'triceps', '', 'Buste penché, coude collé au corps.|Étendez l’avant-bras vers l’arrière.|Revenez lentement.'),
     E('pompes-diamant', 'Pompes diamant', 'Bras', 'Maison', 'Sans équipement', 'triceps', 'pecs', 'Mains rapprochées sous la poitrine, pouces et index en losange.|Descendez le buste.|Poussez pour remonter.'),
     E('dev-serre', 'Développé couché prise serrée', 'Bras', 'Salle', 'Barre', 'triceps', 'pecs delts', 'Mains écartées largeur d’épaules.|Descendez la barre vers le bas de la poitrine, coudes serrés.|Poussez pour remonter.'),
+    E('curl-spider', 'Curl araignée', 'Bras', 'Salle', 'Haltères', 'biceps', 'forearms', 'Allongé sur le ventre sur un banc incliné, bras pendants.|Fléchissez les avant-bras sans bouger les coudes.|Redescendez lentement jusqu’à l’extension.'),
+    E('curl-zottman', 'Curl Zottman', 'Bras', 'Salle', 'Haltères', 'biceps forearms', '', 'Montez les haltères paumes vers le haut.|En haut, tournez les poignets paumes vers le bas.|Redescendez lentement dans cette position.'),
+    E('curl-trx', 'Curl au TRX', 'Bras', 'Maison', 'TRX', 'biceps', 'forearms', 'Face aux poignées, corps incliné vers l’arrière, bras tendus.|Fléchissez les coudes pour amener les mains près du front.|Redescendez lentement.'),
+    E('ext-triceps-elastique', 'Extension triceps à l’élastique', 'Bras', 'Maison', 'Élastique', 'triceps', '', 'Élastique fixé en hauteur, coudes collés au corps.|Poussez les mains vers le bas jusqu’à tendre les bras.|Remontez en contrôlant.'),
+    E('ext-triceps-allonge', 'Extension triceps allongé aux haltères', 'Bras', 'Salle', 'Haltères', 'triceps', '', 'Allongé sur un banc, haltères bras tendus au-dessus de la poitrine.|Fléchissez les coudes pour descendre près des tempes.|Étendez les bras sans bouger les coudes.'),
+    E('ext-triceps-trx', 'Extension triceps au TRX', 'Bras', 'Maison', 'TRX', 'triceps', 'abs', 'Face aux poignées, corps incliné vers l’avant, bras tendus.|Fléchissez les coudes pour descendre le front entre les mains.|Poussez pour revenir.'),
 
     // ---------------- Jambes ----------------
     E('squat', 'Squat', 'Jambes', 'Maison', 'Sans équipement', 'quads glutes', 'hamstrings', 'Pieds largeur d’épaules.|Descendez en poussant les hanches vers l’arrière.|Remontez en poussant dans les talons.'),
@@ -161,6 +185,13 @@ const EXERCISES = [
     E('chaise-murale', 'Chaise murale', 'Jambes', 'Maison', 'Sans équipement', 'quads', 'glutes', 'Dos au mur, cuisses à l’horizontale.|Tenez la position.|Respirez calmement.', { unit: 's' }),
     E('nordic-curl', 'Nordic curl', 'Jambes', 'Maison', 'Sans équipement', 'hamstrings', 'glutes', 'À genoux, chevilles calées.|Descendez le buste le plus lentement possible.|Remontez avec l’aide des mains si besoin.'),
     E('leg-curl-serviette', 'Leg curl au sol (serviette)', 'Jambes', 'Maison', 'Sans équipement', 'hamstrings', 'glutes', 'Allongé sur le dos, talons sur une serviette.|Montez les hanches.|Glissez les talons vers les fessiers.'),
+    E('squat-frontal', 'Squat avant', 'Jambes', 'Salle', 'Barre', 'quads', 'glutes abs lowback', 'Barre sur le haut des épaules devant, coudes hauts.|Descendez en gardant le buste très droit.|Remontez en poussant dans tout le pied.'),
+    E('squat-box', 'Squat sur box', 'Jambes', 'Salle', 'Barre', 'quads glutes', 'hamstrings lowback', 'Barre sur les trapèzes, un box derrière vous.|Asseyez-vous dessus en reculant les hanches, sans vous relâcher.|Remontez en poussant dans les talons.'),
+    E('fentes-laterales', 'Fentes latérales', 'Jambes', 'Maison', 'Haltères', 'quads glutes', 'adductors hamstrings', 'Grand pas sur le côté, jambe d’appui fléchie, l’autre tendue.|Poussez sur la jambe fléchie pour revenir.|Alternez les côtés.'),
+    E('cossack-squat', 'Squat cosaque', 'Jambes', 'Maison', 'Sans équipement', 'adductors glutes', 'quads hamstrings', 'Pieds très écartés, pointes vers l’extérieur.|Descendez sur une jambe en gardant l’autre tendue.|Remontez puis passez de l’autre côté.'),
+    E('souleve-unijambiste', 'Soulevé de terre unijambiste', 'Jambes', 'Maison', 'Haltères', 'hamstrings glutes', 'lowback', 'Un haltère dans la main, sur une jambe légèrement fléchie.|Penchez le buste en envoyant l’autre jambe vers l’arrière.|Remontez en serrant le fessier.'),
+    E('fentes-sautees', 'Fentes sautées', 'Jambes', 'Maison', 'Sans équipement', 'quads glutes', 'calves hamstrings', 'Position de fente, buste droit.|Sautez en inversant les jambes en l’air.|Réceptionnez en souplesse et enchaînez.'),
+    E('mollets-unijambiste', 'Mollets unijambistes', 'Jambes', 'Maison', 'Sans équipement', 'calves', '', 'Sur une jambe, pointe du pied au bord d’une marche.|Montez le plus haut possible.|Redescendez en étirant le mollet.'),
 
     // ---------------- Fessiers ----------------
     E('abduction', 'Abductions de la hanche à la machine', 'Fessiers', 'Salle', 'Machine', 'glutes', '', 'Asseyez-vous, l’extérieur des cuisses contre les coussins.|Écartez les jambes en contrôlant.|Revenez lentement.'),
@@ -175,6 +206,11 @@ const EXERCISES = [
     E('pont-unijambiste', 'Pont fessier unijambiste', 'Fessiers', 'Maison', 'Sans équipement', 'glutes', 'hamstrings', 'Une jambe tendue, l’autre pied au sol.|Montez les hanches.|Redescendez lentement.'),
     E('squat-sumo', 'Squat sumo à l’haltère', 'Fessiers', 'Maison', 'Haltères', 'glutes quads', 'adductors', 'Pieds très écartés, pointes vers l’extérieur.|Haltère tenu entre les jambes.|Descendez puis remontez.'),
     E('kettlebell-swing', 'Kettlebell swing', 'Fessiers', 'Salle', 'Kettlebell', 'glutes hamstrings', 'lowback delts', 'Pieds largeur d’épaules.|Balancez le kettlebell entre les jambes.|Poussez les hanches pour le projeter à hauteur de poitrine.'),
+    E('abduction-poulie', 'Abduction de hanche à la poulie', 'Fessiers', 'Salle', 'Poulie', 'glutes', '', 'Sangle à la cheville, poulie basse, appui sur la machine.|Écartez la jambe sur le côté sans pencher le buste.|Revenez lentement.'),
+    E('clamshell', 'Clamshell à l’élastique', 'Fessiers', 'Maison', 'Élastique', 'glutes', '', 'Allongé sur le côté, genoux fléchis, élastique autour des cuisses.|Ouvrez le genou du haut sans bouger le bassin.|Refermez lentement.'),
+    E('pont-elastique', 'Pont fessier avec élastique', 'Fessiers', 'Maison', 'Élastique', 'glutes', 'hamstrings', 'Dos au sol, élastique au-dessus des genoux.|Montez les hanches en gardant les genoux écartés.|Redescendez sans poser complètement.'),
+    E('frog-pump', 'Frog pump', 'Fessiers', 'Maison', 'Sans équipement', 'glutes', 'adductors', 'Dos au sol, plantes des pieds jointes, genoux ouverts.|Montez les hanches en serrant les fessiers.|Redescendez sans poser complètement.'),
+    E('souleve-sumo-kettlebell', 'Soulevé sumo au kettlebell', 'Fessiers', 'Maison', 'Kettlebell', 'glutes quads', 'hamstrings adductors', 'Pieds écartés, kettlebell tenu à deux mains entre les jambes.|Poussez dans le sol en gardant le dos plat.|Verrouillez les hanches en haut puis redescendez.'),
 
     // ---------------- Abdos ----------------
     E('crunch', 'Crunch', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, genoux fléchis, mains près des tempes.|Enroulez le buste en contractant les abdos.|Redescendez sans relâcher complètement.'),
@@ -193,6 +229,13 @@ const EXERCISES = [
     E('rotation-machine', 'Rotation du buste à la machine', 'Abdos', 'Salle', 'Machine', 'obliques', 'abs', 'Assis, bras sur les appuis.|Tournez le buste d’un côté.|Revenez, puis changez de côté.'),
     E('releve-buste-v', 'Relevé de buste en V', 'Abdos', 'Maison', 'Sans équipement', 'abs', '', 'Allongé, bras et jambes tendus.|Montez buste et jambes en même temps.|Redescendez.'),
     E('dead-bug', 'Dead bug', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, bras tendus, genoux à 90°.|Étendez bras et jambe opposés.|Alternez en gardant le bas du dos au sol.'),
+    E('hollow-hold', 'Hollow hold', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, bras et jambes tendus, bas du dos plaqué au sol.|Décollez épaules et jambes de quelques centimètres.|Tenez la position sans cambrer.', { unit: 's' }),
+    E('planche-touche-epaule', 'Planche avec touche d’épaule', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques delts', 'En position de pompe, pieds écartés.|Touchez une épaule avec la main opposée sans bouger les hanches.|Alternez en gardant le corps stable.'),
+    E('pallof-press', 'Pallof press', 'Abdos', 'Salle', 'Poulie', 'obliques', 'abs', 'De profil à la poulie, poignée contre la poitrine.|Poussez les mains devant vous sans laisser le buste tourner.|Revenez lentement.'),
+    E('pike-trx', 'Pike au TRX', 'Abdos', 'Maison', 'TRX', 'abs', 'delts', 'En planche, pieds dans les sangles.|Montez les hanches vers le plafond, jambes tendues.|Redescendez en contrôlant.'),
+    E('crunch-inverse', 'Crunch inversé', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, genoux fléchis à 90°, mains au sol.|Enroulez le bassin pour décoller les fesses.|Redescendez sans poser les pieds.'),
+    E('sit-up', 'Sit-up', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, pieds calés, bras croisés sur la poitrine.|Relevez le buste jusqu’à la position assise.|Redescendez lentement.'),
+    E('flutter-kicks', 'Ciseaux (flutter kicks)', 'Abdos', 'Maison', 'Sans équipement', 'abs', 'obliques', 'Allongé, mains sous les fessiers, jambes tendues décollées.|Battez les jambes en alternance, petits mouvements.|Gardez le bas du dos au sol.', { unit: 's' }),
 
     // ---------------- Cardio ----------------
     CARDIO('tapis', 'Tapis de course', 'Salle', 'Machine', 'quads calves', 'Réglez une vitesse confortable.|Gardez le buste droit, regard devant.|Terminez par 2 minutes de marche.'),
@@ -210,7 +253,13 @@ const EXERCISES = [
     CARDIO('montees-genoux', 'Montées de genoux', 'Maison', 'Sans équipement', 'quads abs calves', 'Courez sur place en montant les genoux à hauteur de hanche.|Bras actifs.|Restez léger sur les appuis.'),
     CARDIO('box-jump', 'Sauts sur box', 'Salle', 'Sans équipement', 'quads glutes calves', 'Face au box, pieds largeur d’épaules.|Sautez en balançant les bras.|Réceptionnez genoux fléchis, puis descendez en marchant.'),
     CARDIO('battle-ropes', 'Cordes ondulatoires', 'Salle', 'Sans équipement', 'delts abs forearms', 'Cordes en mains, genoux légèrement fléchis.|Faites des vagues rapides avec les bras.|Gardez le ventre gainé.'),
-    CARDIO('traineau', 'Poussée de traîneau', 'Salle', 'Sans équipement', 'quads glutes calves', 'Mains sur les montants, buste incliné.|Poussez en faisant de grands pas.|Gardez le dos plat.')
+    CARDIO('traineau', 'Poussée de traîneau', 'Salle', 'Sans équipement', 'quads glutes calves', 'Mains sur les montants, buste incliné.|Poussez en faisant de grands pas.|Gardez le dos plat.'),
+    CARDIO('natation', 'Natation', 'Salle', 'Sans équipement', 'lats delts quads', 'Échauffez-vous par 100 m tranquilles.|Nagez à allure régulière en respirant calmement.|Terminez par quelques longueurs lentes.'),
+    CARDIO('marche-rapide', 'Marche rapide', 'Extérieur', 'Sans équipement', 'quads calves glutes', 'Marchez d’un pas soutenu, bras actifs.|Gardez le buste droit et le regard devant.|Variez le rythme ou la pente pour progresser.'),
+    CARDIO('sprints', 'Sprints courts', 'Extérieur', 'Sans équipement', 'quads hamstrings calves glutes', 'Échauffez-vous 10 minutes en trottinant.|Courez 10 à 20 secondes à fond, puis marchez pour récupérer.|Répétez sur toute la durée de la séance.'),
+    CARDIO('escaliers-exterieur', 'Montée d’escaliers', 'Extérieur', 'Sans équipement', 'quads glutes calves', 'Montez à rythme soutenu en posant tout le pied.|Redescendez en marchant pour récupérer.|Gardez le buste droit.'),
+    CARDIO('skater-jumps', 'Sauts patineur', 'Maison', 'Sans équipement', 'glutes quads calves', 'Sautez latéralement d’une jambe sur l’autre.|Réceptionnez en souplesse, genou fléchi.|Balancez les bras pour l’équilibre.'),
+    CARDIO('shadow-boxing', 'Shadow boxing', 'Maison', 'Sans équipement', 'delts abs calves', 'Garde haute, genoux légèrement fléchis.|Enchaînez directs et crochets en pivotant des hanches.|Restez mobile sur la pointe des pieds.')
 ];
 
 // ---------- Exercices créés par l'utilisateur ----------

@@ -27,6 +27,7 @@ function viewDash() {
         html += `<div class="card warn" data-act="resume"><div class="grow"><div class="name">▶️ Séance en cours</div><div class="muted">${esc(workout.day.name)} · toucher pour reprendre</div></div><span class="arrow">›</span></div>
             <button class="link" style="margin:-4px 0 10px;color:var(--danger)" data-act="abandon">Abandonner cette séance</button>`;
     }
+    html += backupBanner();
     html += `<div class="banner">
         <div class="bt">${week ? plural(week, 'séance') + ' cette semaine' : 'Prêt pour une séance ?'}</div>
         <div class="bm">${plural(data.logs.length, 'séance')} au total · ${plural(data.sessions.length, 'séance')} perso</div>

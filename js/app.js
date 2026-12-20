@@ -64,6 +64,7 @@ document.addEventListener('click', e => {
         case 'addMeasure': addMeasure(); break;
         case 'forceUpdate': forceUpdate(); break;
         case 'export': exportData(); break;
+        case 'backupLater': snoozeBackup(); break;
         case 'import': importData(); break;
         case 'reset': resetAll(); break;
 

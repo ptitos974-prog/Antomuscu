@@ -24,14 +24,15 @@ const document = {
 const store = {};
 const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
 
-const sandbox = { document, localStorage, navigator: {}, window: {}, location: {}, console, setInterval() {}, setTimeout() {}, clearTimeout() {}, URL, confirm: () => true, alert() {}, prompt: () => null, File: class {}, Blob: class {} };
+const sandbox = { document, localStorage, navigator: {}, window: {}, location: {}, console, setInterval() {}, clearInterval() {}, setTimeout() {}, clearTimeout() {}, URL, confirm: () => true, alert() {}, prompt: () => null, File: class {}, Blob: class {} };
 vm.createContext(sandbox);
 
 const source = FILES.map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8')).join('\n') + `
 ;({ suggestKg, loadStep, getDays, cleanItem, cleanEntry, cleanLog, sanitize, weekStart, weeklySeries, safeUrl, dayMinutes, fmtDuration, itemLabel,
     freshData, dayKey, PROGRAMS, programsForLevel, LEVELS, EXERCISES, getExercise, allExercises, ui, render, go, setTab, viewExercise, pickRows, newPick, setPick: v => { pick = v; }, getPick: () => pick, setBuilder: v => { builder = v; }, setStack: v => { stack = v; }, getFoot: () => curFoot, addExerciseToSession, startSessionWith, defaultItem,
     planOptions, openExerciseFromModal, applyData, est1RM, best1RM, measureImproved, exerciseThumb, thumbCache,
-    startWorkout, finishWorkout, abandonWorkout, openModal, modalBody, saveSession, cleanEx, openBuilder, getBuilder: () => builder, setModal: v => { modal = v; }, deleteLog, scheduleWeek, weekRange,     setData: v => { data = v; }, getData: () => data, getWorkout: () => workout, getStack: () => stack, setWorkout: v => { workout = v; } })`;
+    startWorkout, finishWorkout, abandonWorkout, openModal, modalBody, saveSession, cleanEx, openBuilder, getBuilder: () => builder, setModal: v => { modal = v; }, deleteLog, scheduleWeek, weekRange,     setData: v => { data = v; }, getData: () => data, getWorkout: () => workout, getStack: () => stack, setWorkout: v => { workout = v; },
+    backupStatus, backupBanner, markExported, snoozeBackup, daysBetween, addDays, ZONE_LABEL, PLACES, EQUIPMENTS, GROUPS })`;
 const A = vm.runInContext(source, sandbox, { filename: 'muscupro-bundle.js' });
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -48,9 +49,21 @@ const set = (exId, reps, weight, done = true) => ({ exId, setIdx: 0, reps: Strin
 test('programmes : tous les exercices référencés existent', () => {
     A.PROGRAMS.forEach(p => A.LEVELS.forEach((l, lvl) => A.getDays(p.id, lvl).forEach(d => d.items.forEach(it => assert(A.getExercise(it.id), `${p.id}/${it.id}`)))));
 });
-test('149 exercices, ids uniques', () => {
-    assert.strictEqual(A.EXERCISES.length, 149);
+test('exercices : ids uniques et fiches cohérentes (muscles, lieu, équipement, catégorie, instructions)', () => {
+    assert(A.EXERCISES.length >= 190, 'au moins 190 exercices : ' + A.EXERCISES.length);
     assert.strictEqual(new Set(A.EXERCISES.map(e => e.id)).size, A.EXERCISES.length);
+    const zones = Object.keys(A.ZONE_LABEL), groups = A.GROUPS.map(g => g.name);
+    A.EXERCISES.forEach(e => {
+        assert(/^[\w-]{1,40}$/.test(e.id), 'id : ' + e.id);
+        assert(A.PLACES.includes(e.place), e.id + ' lieu');
+        assert(A.EQUIPMENTS.includes(e.equipment), e.id + ' équipement');
+        assert(groups.includes(e.group), e.id + ' catégorie');
+        assert(e.main.length > 0 && [...e.main, ...e.sec].every(z => zones.includes(z)), e.id + ' muscles');
+        assert(e.main.every(z => !e.sec.includes(z)), e.id + ' muscle à la fois principal et secondaire');
+        assert(e.steps.length >= 3 && e.steps.every(s => s.trim().length > 5), e.id + ' instructions');
+        assert.strictEqual(e.type, e.group === 'Cardio' ? 'cardio' : 'force', e.id + ' type');
+    });
+    assert.strictEqual(new Set(A.EXERCISES.map(e => e.name.toLowerCase())).size, A.EXERCISES.length, 'noms uniques');
 });
 test('programmes : cardio en minutes, force en séries, ids uniques, assez de choix par niveau', () => {
     const ids = A.PROGRAMS.map(p => p.id);
@@ -445,6 +458,46 @@ test('planifier : toucher un exercice de l’aperçu ouvre sa fiche, ‹ rouvre 
     assert(els.view.innerHTML.includes('Instruction'), 'fiche avec instructions');
     assert(els.view.innerHTML.includes('VIDÉO'), 'et lien vidéo');
     assert.strictEqual(A.getData().planned.length, 0, 'rien n’est planifié au passage');
+});
+
+// ---------- v16 : sauvegarde, tabata, service worker ----------
+const nLogs = n => Array.from({ length: n }, (_, i) => ({ ...log(`2026-11-${String(i + 1).padStart(2, '0')}`, set('squat', 10, 0)), id: 'b' + i }));
+test('rappel de sauvegarde : seuils (3 séances sans sauvegarde, 5 nouvelles séances, 30 jours)', () => {
+    const today = '2026-12-20', mk = (n, st = {}) => { const d = A.sanitize({ logs: nLogs(n), settings: st }); return d; };
+    assert.strictEqual(A.backupStatus(mk(0), today).due, false, 'rien à sauvegarder');
+    assert.strictEqual(A.backupStatus(mk(2), today).due, false);
+    assert.strictEqual(A.backupStatus(mk(3), today).due, true, '3 séances jamais sauvegardées');
+    assert.strictEqual(A.backupStatus(mk(8, { lastExport: '2026-12-10', exportedLogs: 4 }), today).due, false, '4 nouvelles, 10 jours');
+    assert.strictEqual(A.backupStatus(mk(9, { lastExport: '2026-12-10', exportedLogs: 4 }), today).due, true, '5 nouvelles');
+    assert.strictEqual(A.backupStatus(mk(5, { lastExport: '2026-11-01', exportedLogs: 4 }), today).due, true, '1 nouvelle, 49 jours');
+    assert.strictEqual(A.backupStatus(mk(4, { lastExport: '2026-11-01', exportedLogs: 4 }), today).due, false, '0 nouvelle : rien à sauvegarder');
+    assert.strictEqual(A.backupStatus(mk(3, { backupSnooze: '2026-12-25' }), today).due, false, 'reporté');
+    assert.strictEqual(A.backupStatus(mk(3, { backupSnooze: '2026-12-19' }), today).due, true, 'report expiré');
+    assert.strictEqual(A.daysBetween('2026-12-01', '2026-12-20'), 19);
+    assert.strictEqual(A.addDays('2026-12-28', 7), '2027-01-04');
+});
+test('rappel de sauvegarde : bandeau, export, report, import', () => {
+    A.applyData(A.sanitize({ logs: nLogs(3) }));
+    assert(A.backupBanner().includes('data-act="export"') && A.backupBanner().includes('data-act="backupLater"'));
+    A.ui.trainTab = 'dash'; A.setTab('train');
+    assert(els.view.innerHTML.includes('Pense à sauvegarder') && els.view.innerHTML.includes('Dernière sauvegarde'));
+    A.snoozeBackup();
+    assert.strictEqual(A.backupBanner(), '', 'reporté : plus de bandeau');
+    assert.strictEqual(A.getData().settings.backupSnooze, A.addDays(A.dayKey(), 7));
+    A.markExported();
+    const st = JSON.parse(store.muscuProV2).settings;
+    assert.strictEqual(st.lastExport, A.dayKey());
+    assert.strictEqual(st.exportedLogs, 3);
+    assert.strictEqual(st.backupSnooze, '');
+    assert.strictEqual(A.backupBanner(), '');
+    const d = A.sanitize({ settings: { lastExport: 'hier', exportedLogs: -5, backupSnooze: 42 } });
+    assert.deepStrictEqual(plain(d.settings), { rest: 60, sound: true, vibrate: true, lastExport: '', exportedLogs: 0, backupSnooze: '' }, 'valeurs invalides ignorées');
+});
+test('tabata.html : zoom autorisé ; sw.js met les polices Google en cache', () => {
+    const root = path.join(__dirname, '..');
+    assert(!/maximum-scale|user-scalable=no/.test(fs.readFileSync(path.join(root, 'tabata.html'), 'utf8')), 'tabata.html bloque le zoom');
+    const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+    assert(sw.includes('fonts.googleapis.com') && sw.includes('fonts.gstatic.com') && sw.includes("'opaque'"));
 });
 
 // ---------- cohérence des actions ----------
